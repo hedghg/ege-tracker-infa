@@ -40,7 +40,7 @@ export const league = [
 export const examConfig = {
   title: 'Мини-пробник',
   minutes: 25,
-  taskIds: ['demo-01-a', 'demo-02-a', 'demo-05-a', 'demo-08-a', 'demo-14-a', 'demo-17-a'],
+  taskIds: ['kege-01-10001', 'kege-04-10001', 'kege-05-10001', 'kege-08-10001', 'kege-14-10001', 'kege-13-10001'],
 }
 
 export const fullExamConfig = {

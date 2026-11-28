@@ -21,6 +21,21 @@ export function fullExamPlan(bank: Task[], random = Math.random): Task[] {
   return groups.map((group) => group[Math.floor(random() * group.length)])
 }
 
+export function customExamPlan(bank: Task[], counts: Partial<Record<number, number>>, random = Math.random): Task[] {
+  const selected: Task[] = []
+  for (const number of fullExamConfig.numbers) {
+    const count = counts[number] ?? 0
+    if (!Number.isInteger(count) || count <= 0) continue
+    const group = bank.filter((task) => task.number === number)
+    const limit = Math.min(count, group.length)
+    for (let index = 0; index < limit; index++) {
+      const [task] = group.splice(Math.floor(random() * group.length), 1)
+      selected.push(task)
+    }
+  }
+  return selected
+}
+
 function attemptFor(task: Task, answer: string[], at: number, mode: Attempt['mode']): Attempt {
   return {
     taskId: task.id, number: task.number, difficulty: task.difficulty,
