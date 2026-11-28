@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
 import { checkAnswer } from '../src/domain/answers.ts'
-import { parseBank } from '../src/domain/bank-format.ts'
+import { parseBank, splitPrompt } from '../src/domain/bank-format.ts'
 import { achievements, firstSolves, leagueStats, localDay, sectionProgress, summary } from '../src/domain/progress.ts'
 import { emptyState, finishExam, moveExam, reconcile, saveDraft, startExam, submitPractice } from '../src/domain/session.ts'
 import { decodeState } from '../src/domain/storage.ts'
@@ -34,11 +34,28 @@ test('импорт отклоняет дубли ID и проверяет фор
     for (const attachment of entry.attachments ?? []) {
       assert.equal(statSync(new URL(`../public/${attachment.path}`, import.meta.url)).isFile(), true)
     }
+    for (const path of splitPrompt(entry.prompt).filter((_, index) => index % 2 === 1)) {
+      assert.equal(statSync(new URL(`../public/${path}`, import.meta.url)).isFile(), true)
+    }
   }
   const task = getTask('demo-01-a')
   assert.throws(() => parseBank([task, task]), /id/)
   assert.throws(() => parseBank([{ ...task, source: { label: 'Ссылка', url: 'javascript:bad' } }]), /источник/)
   assert.throws(() => parseBank([{ ...task, attachments: [{ label: 'Файл', path: 'attachments/../secret.txt' }] }]), /вложения/)
+  assert.throws(() => parseBank([{ ...task, prompt: '[картинка: https://example.org/remote.png]' }]), /рисунку/)
+})
+
+test('новый банк покрывает все номера и использует актуальные номера для импортированных тем', () => {
+  for (let number = 1; number <= 27; number++) {
+    assert.ok(bank.filter((task) => task.number === number).length >= 15, `№ ${number}`)
+  }
+  const imported = bank.filter((task) => task.id.startsWith('kege-'))
+  assert.equal(imported.length, 180)
+  assert.ok(imported.filter((task) => task.id.startsWith('kege-10-')).every((task) => task.number === 13))
+  assert.ok(imported.filter((task) => task.id.startsWith('kege-13-')).every((task) => task.number === 23))
+  const code = getTask('kege-04-10001')
+  assert.equal(checkAnswer(code, ['100']), true)
+  assert.equal(checkAnswer(code, ['0100']), false)
 })
 
 test('ранг требует баллы и разные номера, повтор не даёт опыт', () => {

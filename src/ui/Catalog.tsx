@@ -72,6 +72,7 @@ export function Catalog({ number, taskId, attempts, commit }: { number?: number;
   const [showCompiler, setShowCompiler] = useState(false)
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all')
   const [status, setStatus] = useState<'all' | 'solved' | 'unsolved'>('all')
+  const [expanded, setExpanded] = useState<{ filter: string; limit: number }>()
   useEffect(() => {
     if (!taskId) return
     const frame = requestAnimationFrame(() => {
@@ -84,6 +85,10 @@ export function Catalog({ number, taskId, attempts, commit }: { number?: number;
   const visible = tasks.filter((task) => (number === undefined || task.number === number)
     && (difficulty === 'all' || task.difficulty === difficulty)
     && (status === 'all' || (status === 'solved') === solved.has(task.id)))
+  const filter = `${number ?? 'all'}/${difficulty}/${status}`
+  const pageSize = 20
+  const linkedIndex = taskId ? visible.findIndex((task) => task.id === taskId) : -1
+  const limit = Math.max(expanded?.filter === filter ? expanded.limit : pageSize, linkedIndex + 1)
   const bankHasNumber = tasks.some((task) => number === undefined || task.number === number)
   const setNumber = (value: string) => { window.location.hash = value === 'all' ? '#catalog' : `#catalog/${value}` }
   const reset = () => { setStatus('all'); setDifficulty('all'); setNumber('all') }
@@ -91,7 +96,7 @@ export function Catalog({ number, taskId, attempts, commit }: { number?: number;
   return <>
     <div className="page-intro"><span className="kicker"><BookOpen size={18} aria-hidden="true" /> КАТАЛОГ</span>
       <h1 tabIndex={-1}>Тренировка по номерам</h1>
-      <p>Выбери номер ЕГЭ и проверь решение. Авторские задачи помечены как демозадания.</p>
+      <p>Выбери номер ЕГЭ и проверь решение.</p>
     </div>
     <details className="inline-compiler" onToggle={(event) => { if (event.currentTarget.open) setShowCompiler(true) }}>
       <summary>Открыть песочницу Python</summary>
@@ -131,10 +136,16 @@ export function Catalog({ number, taskId, attempts, commit }: { number?: number;
         </select></label>
         {(number || difficulty !== 'all' || status !== 'all') && <button type="button" className="button subtle" onClick={reset}><X size={16} aria-hidden="true" /> Сбросить</button>}
       </div>
-      {visible.length ? <div className="tasks">{visible.map((task) => <PracticeCard key={task.id} task={task} done={solved.has(task.id)} last={last.get(task.id)} commit={commit} />)}</div> :
+      {visible.length ? <div className="tasks">{visible.slice(0, limit).map((task) => <PracticeCard key={task.id} task={task} done={solved.has(task.id)} last={last.get(task.id)} commit={commit} />)}</div> :
         <div className="panel empty"><Search size={26} aria-hidden="true" /><h3>{bankHasNumber ? 'Задания не найдены' : 'Для этого номера пока нет задач'}</h3>
           <p>{bankHasNumber ? 'Попробуй изменить сложность или статус.' : 'Выбери другой номер или открой весь каталог.'}</p>
           <button className="button subtle" type="button" onClick={reset}>Показать все задачи</button></div>}
+      {limit < visible.length && <div className="actions">
+        <button className="button subtle" type="button" onClick={() => {
+          setExpanded({ filter, limit: limit + pageSize })
+          requestAnimationFrame(() => document.getElementById(`task-${visible[limit].id}`)?.querySelector('h3')?.focus())
+        }}>Показать ещё {Math.min(pageSize, visible.length - limit)}</button>
+      </div>}
     </section>
   </>
 }

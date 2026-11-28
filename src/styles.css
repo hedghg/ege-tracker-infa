@@ -177,6 +177,7 @@ input[type="text"][aria-invalid="true"] { border-color: var(--red); }
 .tasks { display: grid; gap: .9rem; }
 .task-card h3, .task-card h2 { margin-block: .7rem .55rem; }
 .task-prompt { max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-prompt img { display: block; max-width: 100%; height: auto; background: #fff; }
 .task-source { margin-top: .75rem; color: var(--muted); font-size: .82rem; }
 .attachments { margin-top: .7rem; }
 .attachments a { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; font-weight: 800; }

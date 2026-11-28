@@ -18,6 +18,12 @@ function safeUrl(value: unknown): boolean {
   }
 }
 
+const promptImagePattern = /\[картинка: (attachments\/(?:[\w-]+\/)*[\w.-]+\.png)\]/g
+
+export function splitPrompt(prompt: string) {
+  return prompt.split(promptImagePattern)
+}
+
 export function parseBank(input: unknown): Task[] {
   if (!Array.isArray(input)) throw new Error('Банк заданий должен быть массивом.')
   const ids = new Set<string>()
@@ -30,6 +36,9 @@ export function parseBank(input: unknown): Task[] {
     ids.add(item.id)
     if (typeof item.number !== 'number' || !Number.isInteger(item.number) || item.number < 1 || item.number > 27) return invalid('номер ЕГЭ')
     if (!hasText(item.title) || !hasText(item.prompt)) return invalid('заголовок и условие')
+    if (splitPrompt(item.prompt).some((part, index) => index % 2 === 0 && part.includes('[картинка:'))) {
+      return invalid('путь к рисунку')
+    }
     if (typeof item.difficulty !== 'string' || !['easy', 'medium', 'hard'].includes(item.difficulty)) return invalid('сложность')
     if (item.demo !== undefined && typeof item.demo !== 'boolean') return invalid('признак демозадания')
     if (!Array.isArray(item.fields) || item.fields.length === 0) return invalid('поля ответа')
