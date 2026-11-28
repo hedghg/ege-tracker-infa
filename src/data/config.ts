@@ -42,3 +42,9 @@ export const examConfig = {
   minutes: 25,
   taskIds: ['demo-01-a', 'demo-02-a', 'demo-05-a', 'demo-08-a', 'demo-14-a', 'demo-17-a'],
 }
+
+export const fullExamConfig = {
+  title: 'Полный пробник',
+  minutes: 235,
+  numbers: topics.map((_, index) => index + 1),
+}

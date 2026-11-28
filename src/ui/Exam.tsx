@@ -190,7 +190,7 @@ export function Exam({ state, commit, openResult }: { state: ProgressState; comm
     </>
   }
   return <div ref={builder}><ExamBuilder previous={state.result ? () => setVisibleResult(state.result?.id) : undefined}
-    start={async (ids) => {
-      await commit((current, now) => startExam(current, tasks, now, crypto.randomUUID?.() ?? String(now), ids))
+    start={async (ids, format) => {
+      await commit((current, now) => startExam(current, tasks, now, crypto.randomUUID?.() ?? String(now), ids, format))
     }} /></div>
 }

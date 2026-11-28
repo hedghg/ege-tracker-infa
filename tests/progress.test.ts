@@ -4,7 +4,7 @@ import test from 'node:test'
 import { checkAnswer } from '../src/domain/answers.ts'
 import { parseBank, splitPrompt } from '../src/domain/bank-format.ts'
 import { achievements, firstSolves, leagueStats, localDay, sectionProgress, summary } from '../src/domain/progress.ts'
-import { emptyState, finishExam, moveExam, reconcile, saveDraft, startExam, submitPractice } from '../src/domain/session.ts'
+import { emptyState, finishExam, fullExamPlan, moveExam, reconcile, saveDraft, startExam, submitPractice } from '../src/domain/session.ts'
 import { decodeState } from '../src/domain/storage.ts'
 import { textScale } from '../src/domain/text-settings.ts'
 import type { Task } from '../src/domain/types.ts'
@@ -50,12 +50,23 @@ test('новый банк покрывает все номера и исполь
     assert.ok(bank.filter((task) => task.number === number).length >= 15, `№ ${number}`)
   }
   const imported = bank.filter((task) => task.id.startsWith('kege-'))
-  assert.equal(imported.length, 180)
+  assert.equal(imported.length, 368)
   assert.ok(imported.filter((task) => task.id.startsWith('kege-10-')).every((task) => task.number === 13))
   assert.ok(imported.filter((task) => task.id.startsWith('kege-13-')).every((task) => task.number === 23))
   const code = getTask('kege-04-10001')
   assert.equal(checkAnswer(code, ['100']), true)
   assert.equal(checkAnswer(code, ['0100']), false)
+})
+
+test('иллюстрированные задания № 1 сохраняют все рисунки и буквенные ответы', () => {
+  const graphs = bank.filter((task) => task.id.startsWith('kege-01-'))
+  assert.equal(graphs.length, 203)
+  const images = graphs.map((task) => splitPrompt(task.prompt).filter((_, index) => index % 2 === 1))
+  assert.ok(images.every((paths) => paths.length > 0))
+  assert.equal(new Set(images.flat()).size, 219)
+  const task = getTask('kege-01-30005')
+  assert.equal(splitPrompt(task.prompt).length, 5)
+  assert.equal(checkAnswer(task, ['едажвгби']), true)
 })
 
 test('ранг требует баллы и разные номера, повтор не даёт опыт', () => {
@@ -142,6 +153,23 @@ test('свой вариант сохраняет выбранные задачи
   const exam = startExam(state, bank, at, 'custom', ids)
   const restored = reconcile(decodeState(JSON.stringify(exam)), [], at + 1000)
   assert.deepEqual(restored.exam?.tasks.map((task) => task.id), ['demo-01-a', 'demo-01-b'])
+})
+
+test('полный пробник подбирает один вариант каждого номера и сохраняет состав и срок', () => {
+  const plan = fullExamPlan(bank, () => 0)
+  assert.deepEqual(plan.map((task) => task.number), Array.from({ length: 27 }, (_, index) => index + 1))
+  assert.notDeepEqual(fullExamPlan(bank, () => 0.99).map((task) => task.id), plan.map((task) => task.id))
+  assert.deepEqual(fullExamPlan(bank.filter((task) => task.number !== 27)), [])
+  const ids = plan.map((task) => task.id)
+  const state = emptyState()
+  assert.equal(startExam(state, bank, at, 'partial', ids.slice(1), 'full'), state)
+  const alternate = bank.find((task) => task.number === 2 && task.id !== ids[1])!
+  assert.equal(startExam(state, bank, at, 'duplicate-number', [...ids.slice(1), alternate.id], 'full'), state)
+  const started = startExam(state, bank, at, 'full', ids, 'full')
+  const restored = reconcile(decodeState(JSON.stringify(started)), [], at + 1000)
+  assert.equal(restored.exam?.title, 'Полный пробник')
+  assert.equal(restored.exam?.endsAt, at + 235 * 60_000)
+  assert.deepEqual(restored.exam?.tasks.map((task) => task.id), ids)
 })
 
 test('даты достижений соответствуют первой подходящей попытке', () => {

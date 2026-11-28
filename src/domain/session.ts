@@ -1,4 +1,4 @@
-import { examConfig } from '../data/config.ts'
+import { examConfig, fullExamConfig } from '../data/config.ts'
 import { checkAnswer, isComplete } from './answers.ts'
 import { chooseGoals, firstSolves, goalCount, localDay, weekForDay } from './progress.ts'
 import type { Attempt, ExamResult, ProgressState, Task } from './types.ts'
@@ -13,6 +13,12 @@ export function emptyState(): ProgressState {
 export function examPlan(bank: Task[]) {
   const selected = examConfig.taskIds.flatMap((id) => bank.filter((task) => task.id === id))
   return [...new Map(selected.map((task) => [task.number, task])).values()]
+}
+
+export function fullExamPlan(bank: Task[], random = Math.random): Task[] {
+  const groups = fullExamConfig.numbers.map((number) => bank.filter((task) => task.number === number))
+  if (groups.some((group) => !group.length)) return []
+  return groups.map((group) => group[Math.floor(random() * group.length)])
 }
 
 function attemptFor(task: Task, answer: string[], at: number, mode: Attempt['mode']): Attempt {
@@ -70,13 +76,19 @@ export function submitPractice(state: ProgressState, task: Task, answer: string[
   return rewardDaily({ ...state, attempts: [...state.attempts, attemptFor(task, answer, at, 'practice')] })
 }
 
-export function startExam(state: ProgressState, bank: Task[], at: number, id: string, selectedIds?: string[]) {
+export function startExam(state: ProgressState, bank: Task[], at: number, id: string, selectedIds?: string[], format: 'mini' | 'full' = 'mini') {
   const ids = selectedIds && new Set(selectedIds)
   const tasks = ids ? bank.filter((task) => ids.has(task.id)) : examPlan(bank)
   if (state.exam || !tasks.length) return state
+  if (format === 'full') {
+    const numbers = new Set(tasks.map((task) => task.number))
+    if (tasks.length !== fullExamConfig.numbers.length || !fullExamConfig.numbers.every((number) => numbers.has(number))) return state
+    tasks.sort((left, right) => left.number - right.number)
+  }
+  const { title, minutes } = format === 'full' ? fullExamConfig : examConfig
   return {
     ...state,
-    exam: { id, title: examConfig.title, tasks, endsAt: at + examConfig.minutes * 60_000, drafts: {}, position: 0 },
+    exam: { id, title, tasks, endsAt: at + minutes * 60_000, drafts: {}, position: 0 },
   }
 }
 
