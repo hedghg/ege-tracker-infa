@@ -7,6 +7,7 @@ import { Catalog } from './ui/Catalog.tsx'
 import { Compiler } from './ui/Compiler.tsx'
 import { Install } from './ui/Install.tsx'
 import { ProfilePage } from './ui/Profiles.tsx'
+import { browserSettingsKey, readBrowserSettings, type BrowserSettings } from './domain/storage.ts'
 import { readProfiles, writeProfiles, type Profiles } from './domain/profiles.ts'
 import { Dashboard } from './ui/Dashboard.tsx'
 import { Rewards } from './ui/Rewards.tsx'
@@ -24,14 +25,19 @@ const navigation = [
   { route: 'install', title: 'Установить приложение', icon: Download },
 ] as const
 
-function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles) => boolean }) {
+function App({ profiles, change, browserSettings, updateBrowser }: {
+  profiles: Profiles
+  change: (next: Profiles) => boolean
+  browserSettings: BrowserSettings
+  updateBrowser: (patch: Partial<BrowserSettings>) => void
+}) {
   const [hash, setHash] = useState(() => window.location.hash)
   const { state, commit, error } = useProgress(profiles.active)
   const main = useRef<HTMLElement>(null)
   const drawer = useRef<HTMLDialogElement>(null)
   const settings = useRef<HTMLDialogElement>(null)
   const [pendingSettings, setPendingSettings] = useState<Partial<Settings>>({})
-  const shownSettings = { ...state.settings, ...pendingSettings }
+  const shownSettings = { ...state.settings, ...pendingSettings, ...browserSettings }
   const [rawRoute, rawNumber] = hash.slice(1).split('/')
   const route = navigation.find((item) => item.route === rawRoute)?.route ?? 'progress'
   const number = /^(?:[1-9]|1\d|2[0-7])$/.test(rawNumber ?? '') ? Number(rawNumber) : undefined
@@ -61,7 +67,9 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
   }, [text, contrast, colorSafe, theme])
 
   const settingRequest = useRef(0)
-  async function updateSettings(patch: Partial<Settings>) {
+  async function updateSettings({ theme, accessHidden, ...patch }: Partial<Settings>) {
+    if (theme !== undefined || accessHidden !== undefined) updateBrowser({ theme, accessHidden })
+    if (!Object.keys(patch).length) return
     const request = ++settingRequest.current
     setPendingSettings((previous) => ({ ...previous, ...patch }))
     await commit((saved) => ({ ...saved, settings: { ...saved.settings, ...patch } }))
@@ -107,7 +115,7 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
     <div className="sr-only" role="status" aria-atomic="true">
       {state.result && !state.exam && (state.result.expired ? 'Время истекло. Пробник завершён, сохранённые ответы проверены.' : 'Пробник завершён. Результаты готовы.')}
     </div>
-    {route === 'progress' && <AccessibilityDock settings={shownSettings} update={updateSettings} />}
+    <AccessibilityDock settings={shownSettings} update={updateSettings} />
     <main className="wrap main" ref={main} id="main-content" tabIndex={-1}>
       {error && <p className="banner-error" role="alert">{error}</p>}
       {route === 'catalog' ? <Catalog number={number} attempts={state.attempts} commit={commit} />
@@ -130,8 +138,22 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
 
 function Root() {
   const [profiles, setProfiles] = useState(() => readProfiles(localStorage))
-  return <App key={profiles.active} profiles={profiles} change={(next) => {
+  const [browserSettings, setBrowserSettings] = useState(() => readBrowserSettings(localStorage, profiles.active))
+  const browserRef = useRef(browserSettings)
+
+  function saveBrowserSettings(next: BrowserSettings) {
+    browserRef.current = next
+    try { localStorage.setItem(browserSettingsKey, JSON.stringify(next)) } catch { /* Keep settings for this session. */ }
+    setBrowserSettings(next)
+  }
+
+  return <App key={profiles.active} profiles={profiles} browserSettings={browserSettings}
+    updateBrowser={({ theme, accessHidden }) => saveBrowserSettings({
+      theme: theme ?? browserRef.current.theme,
+      accessHidden: accessHidden ?? browserRef.current.accessHidden,
+    })} change={(next) => {
     try {
+      if (localStorage.getItem(browserSettingsKey) === null) saveBrowserSettings(browserRef.current)
       writeProfiles(localStorage, next)
       setProfiles(next)
       return true

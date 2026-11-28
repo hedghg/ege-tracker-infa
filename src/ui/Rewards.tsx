@@ -26,8 +26,8 @@ export function DailyGoals({ state }: { state: ProgressState }) {
   </>
 }
 
-function Disclosure({ icon, title, hint, children }: { icon: ReactNode; title: string; hint: ReactNode; children: ReactNode }) {
-  return <details className="panel reward-card">
+function Disclosure({ icon, title, hint, children, initiallyOpen = false }: { initiallyOpen?: boolean; icon: ReactNode; title: string; hint: ReactNode; children: ReactNode }) {
+  return <details className="panel reward-card" open={initiallyOpen}>
     <summary>
       <span className="icon-box violet">{icon}</span>
       <span className="disclosure-title"><strong>{title}</strong><span className="muted">{hint}</span></span>
@@ -55,17 +55,17 @@ export function Rewards({ state }: { state: ProgressState }) {
       <section aria-labelledby="league-title">
         <h2 id="league-title">Лига и цели</h2>
         <div className="reward-stack">
-          <Disclosure title="Недельная лига" icon={<Medal size={21} aria-hidden="true" />}
+          <Disclosure initiallyOpen title="Недельная лига" icon={<Medal size={21} aria-hidden="true" />}
             hint={`${standing.tier.name} · ${standing.points} очк.`}>
             <p>Очки за ежедневные цели идут в личный зачёт. Следующий сброс — <time dateTime={standing.resets}>{formatDay(standing.resets)}</time>.</p>
             {standing.next && <p><strong>До следующей лиги:</strong> {standing.next.points - standing.points} очк.</p>}
             <ul>{league.map((tier) => <li key={tier.name}>{tier.name} — {tier.points} очк.</li>)}</ul>
           </Disclosure>
-          <Disclosure title="Цели на сегодня" icon={<Target size={21} aria-hidden="true" />}
+          <Disclosure initiallyOpen title="Цели на сегодня" icon={<Target size={21} aria-hidden="true" />}
             hint={`Выполнено ${state.daily?.goals.filter((goal) => state.rewards[`${day}/${goal.id}`]).length ?? 0} из ${state.daily?.goals.length ?? 0}`}>
             <DailyGoals state={state} />
           </Disclosure>
-          <Disclosure title="Ранг подготовки" icon={<Trophy size={21} aria-hidden="true" />} hint={stats.rank.name}>
+          <Disclosure initiallyOpen title="Ранг подготовки" icon={<Trophy size={21} aria-hidden="true" />} hint={stats.rank.name}>
             {stats.next ? <>
               <p><strong>Следующий ранг:</strong> {stats.next.name}</p>
               <Meter value={stats.weight} max={stats.next.weight} label="Баллы до следующего ранга" />
