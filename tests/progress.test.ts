@@ -136,3 +136,13 @@ test('даты достижений соответствуют первой по
   assert.deepEqual(achievements(firstSolves(state.attempts)).map(({ day }) => day),
     [localDay(at), localDay(tomorrow), localDay(tomorrow), localDay(at)])
 })
+
+test('авторский набор 2026 покрывает все номера и сохраняет старые задачи', () => {
+  const author = bank.filter((task) => task.id.startsWith('author26-'))
+  assert.deepEqual(author.map((task) => task.number), Array.from({ length: 27 }, (_, index) => index + 1))
+  assert.ok(author.every((task) => task.demo))
+  assert.equal(author.flatMap((task) => task.attachments ?? []).length, 10)
+  assert.equal(author.find((task) => task.number === 12)?.fields[0].kind, 'text')
+  assert.equal(author.find((task) => task.number === 27)?.fields.length, 4)
+  assert.ok(bank.some((task) => task.id === 'demo-17-a'))
+})
