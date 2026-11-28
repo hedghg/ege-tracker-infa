@@ -6,6 +6,7 @@ import { parseBank } from '../src/domain/bank-format.ts'
 import { achievements, firstSolves, leagueStats, localDay, sectionProgress, summary } from '../src/domain/progress.ts'
 import { emptyState, finishExam, moveExam, reconcile, saveDraft, startExam, submitPractice } from '../src/domain/session.ts'
 import { decodeState } from '../src/domain/storage.ts'
+import { textScale } from '../src/domain/text-settings.ts'
 import type { Task } from '../src/domain/types.ts'
 
 const bank = parseBank(JSON.parse(readFileSync(new URL('../src/data/tasks.json', import.meta.url), 'utf8')))
@@ -145,4 +146,11 @@ test('авторский набор 2026 покрывает все номера 
   assert.equal(author.find((task) => task.number === 12)?.fields[0].kind, 'text')
   assert.equal(author.find((task) => task.number === 27)?.fields.length, 4)
   assert.ok(bank.some((task) => task.id === 'demo-17-a'))
+})
+
+test('масштаб текста учитывает прежние настройки и пределы нового регулятора', () => {
+  assert.equal(textScale({ text: 'small', contrast: false }), 87.5)
+  assert.equal(textScale({ text: 'large', contrast: false }), 112.5)
+  assert.equal(textScale({ text: 'large', contrast: false, scale: 106 }), 105)
+  assert.equal(textScale({ text: 'normal', contrast: false, scale: 160 }), 150)
 })

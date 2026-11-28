@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { androidApp } from '../domain/android.ts'
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> }
 let pending: InstallPrompt | null = null
@@ -25,6 +26,11 @@ export function Install() {
       window.removeEventListener('appinstalled', onInstalled)
     }
   }, [])
+
+  if (androidApp) return <div className="page-intro">
+    <h1 tabIndex={-1}>Инфа.Трек на Android</h1>
+    <p>Задания, вложения и песочница Python уже внутри приложения. Прогресс сохраняется в этом приложении.</p>
+  </div>
 
   return <>
     <div className="page-intro"><h1 tabIndex={-1}>Установить Инфа.Трек</h1>

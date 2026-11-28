@@ -30,7 +30,7 @@ function Countdown({ endsAt }: { endsAt: number }) {
   </div>
 }
 
-function Active({ exam, commit, focusMode }: { exam: ActiveExam; commit: Commit; focusMode: boolean }) {
+function Active({ exam, commit }: { exam: ActiveExam; commit: Commit }) {
   const task = exam.tasks[exam.position]
   const dialog = useRef<HTMLDialogElement>(null)
   const navigator = useRef<HTMLDialogElement>(null)
@@ -48,7 +48,7 @@ function Active({ exam, commit, focusMode }: { exam: ActiveExam; commit: Commit;
       {exam.tasks.map((entry, index) => {
         const filled = isComplete(entry, exam.drafts[entry.id] ?? [])
         const number = String(entry.number).padStart(2, '0')
-        const status = focusMode ? filled ? 'Ответ сохранён' : 'Пусто' : filled ? 'Готово' : 'Открыть'
+        const status = filled ? 'Ответ сохранён' : 'Пусто'
         return <button className="number-tile" type="button" key={entry.id} aria-current={index === exam.position ? 'step' : undefined}
           onClick={() => { afterSelect?.(); void move(index) }}>
           <strong>{number}</strong>{' '}<span>{status}</span><span className="sr-only"> · номер {entry.number} · {entry.title}</span>
@@ -57,49 +57,49 @@ function Active({ exam, commit, focusMode }: { exam: ActiveExam; commit: Commit;
     </nav>
   }
 
-  return <div className={focusMode ? 'active-exam focus-exam' : 'active-exam'}>
+  return <div className="active-exam">
     <div className="page-intro exam-intro"><div><span className="kicker"><Timer size={18} aria-hidden="true" /> ПРОБНИК</span>
       <h1 tabIndex={-1}>{exam.title}</h1>
       <p>Заполнено {answered} из {exam.tasks.length}. <span className="exam-save-note">Ответы сохраняются автоматически.</span></p></div>
       <Countdown endsAt={exam.endsAt} />
     </div>
-    <div className={focusMode ? 'focus-exam-layout' : undefined}>
-    {navigation()}
-    <div className={focusMode ? 'focus-exam-content' : undefined}>
-    <article className="panel content-card task-card exam-task" aria-labelledby="exam-task-title">
-      <div className="chips"><span className="chip violet">№ {task.number}</span><DifficultyTag difficulty={task.difficulty} />
-        {task.demo && <span className="chip">Демозадание</span>}</div>
-      <h2 ref={title} tabIndex={-1} id="exam-task-title">{task.title}</h2>
-      <TaskText task={task} />
-      <div className="answer-fields" key={task.id}>
-        {task.fields.map((field, index) => <label key={index}>{field.label}
-          <input type="text" autoComplete="off" spellCheck={false}
-            defaultValue={exam.drafts[task.id]?.[index] ?? ''}
-            onChange={(event) => {
-              const value = event.target.value
-              void commit((state) => saveDraft(state, exam.id, task.id, index, value))
-            }} />
-        </label>)}
+    <div className="exam-layout">
+      {navigation()}
+      <div>
+        <article className="panel content-card task-card exam-task" aria-labelledby="exam-task-title">
+          <div className="chips"><span className="chip violet">№ {task.number}</span><DifficultyTag difficulty={task.difficulty} />
+            {task.demo && <span className="chip">Демозадание</span>}</div>
+          <h2 ref={title} tabIndex={-1} id="exam-task-title">{task.title}</h2>
+          <TaskText task={task} />
+          <div className="answer-fields" key={task.id}>
+            {task.fields.map((field, index) => <label key={index}>{field.label}
+              <input type="text" autoComplete="off" spellCheck={false}
+                defaultValue={exam.drafts[task.id]?.[index] ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value
+                  void commit((state) => saveDraft(state, exam.id, task.id, index, value))
+                }} />
+            </label>)}
+          </div>
+          <div className="actions exam-actions">
+            <button className="button subtle" type="button" disabled={exam.position === 0} onClick={() => void move(exam.position - 1)}><ArrowLeft size={17} aria-hidden="true" /> Назад</button>
+            <button className="button subtle exam-mobile-picker" type="button" aria-haspopup="dialog" onClick={() => navigator.current?.showModal()}>
+              <Grid2X2 size={17} aria-hidden="true" /> Все задания</button>
+            <button className="button primary" type="button" disabled={exam.position === exam.tasks.length - 1} onClick={() => void move(exam.position + 1)}>Далее <ArrowRight size={17} aria-hidden="true" /></button>
+          </div>
+        </article>
+        <button className="button subtle finish-button" type="button" onClick={() => dialog.current?.showModal()}><Flag size={17} aria-hidden="true" /> Завершить пробник</button>
       </div>
-      <div className="actions exam-actions">
-        <button className="button subtle" type="button" disabled={exam.position === 0} onClick={() => void move(exam.position - 1)}><ArrowLeft size={17} aria-hidden="true" /> Назад</button>
-        {focusMode && <button className="button subtle exam-mobile-picker" type="button" aria-haspopup="dialog" onClick={() => navigator.current?.showModal()}>
-          <Grid2X2 size={17} aria-hidden="true" /> Все задания</button>}
-        <button className="button primary" type="button" disabled={exam.position === exam.tasks.length - 1} onClick={() => void move(exam.position + 1)}>Далее <ArrowRight size={17} aria-hidden="true" /></button>
-      </div>
-    </article>
-    <button className="button subtle finish-button" type="button" onClick={() => dialog.current?.showModal()}><Flag size={17} aria-hidden="true" /> Завершить пробник</button>
     </div>
-    </div>
-    {focusMode && <dialog ref={navigator} className="panel dialog exam-picker-dialog" aria-labelledby="exam-picker-title">
+    <dialog ref={navigator} className="panel dialog exam-picker-dialog" aria-labelledby="exam-picker-title">
       <h2 id="exam-picker-title">Все задания</h2>
       {navigation(() => navigator.current?.close())}
       <button className="button subtle" type="button" onClick={() => navigator.current?.close()}>Закрыть список</button>
-    </dialog>}
+    </dialog>
     <dialog ref={dialog} className="panel dialog" aria-labelledby="finish-title">
       <h2 id="finish-title">Завершить пробник?</h2>
       <p>После завершения откроются результаты. Заполнено {answered} из {exam.tasks.length} заданий.</p>
-      {focusMode && missing.length > 0 && <div className="exam-missing">
+      {missing.length > 0 && <div className="exam-missing">
         <h3>Без полного ответа</h3>
         <ul>{missing.map(({ entry, index }) => <li key={entry.id}>
           <button type="button" className="button subtle" onClick={() => { dialog.current?.close(); void move(index) }}>
@@ -118,7 +118,7 @@ function Active({ exam, commit, focusMode }: { exam: ActiveExam; commit: Commit;
   </div>
 }
 
-function Results({ result, review }: { result: ExamResult; review: boolean }) {
+function Results({ result }: { result: ExamResult }) {
   const missed = result.entries.filter((entry) => entry.status !== 'correct')
   const correct = result.entries.filter((entry) => entry.status === 'correct')
   function entries(items: ExamResult['entries']) {
@@ -130,7 +130,7 @@ function Results({ result, review }: { result: ExamResult; review: boolean }) {
           <dl className="result-answers">{task.fields.map((field, i) => <div key={i}>
             <dt>{field.label}</dt><dd>Твой ответ: <strong>{answer[i]?.trim() || 'Пусто'}</strong></dd><dd>Верный ответ: <strong>{field.expected}</strong></dd>
           </div>)}</dl>
-          {review && status !== 'correct' && <a className="button subtle review-link" href={`#catalog/${task.number}`}>Потренировать № {task.number} <ArrowRight size={17} aria-hidden="true" /></a>}
+          {status !== 'correct' && <a className="button subtle review-link" href={`#catalog/${task.number}`}>Потренировать № {task.number} <ArrowRight size={17} aria-hidden="true" /></a>}
         </li>
       })}
     </ul>
@@ -146,21 +146,17 @@ function Results({ result, review }: { result: ExamResult; review: boolean }) {
       {Object.entries(statuses).map(([key, { label, icon: Icon }]) =>
         <div className={`panel result-stat ${key}`} key={key}><Icon aria-hidden="true" size={22} /><strong>{result.entries.filter((entry) => entry.status === key).length}</strong> {label}</div>)}
     </div>
-    {review ? <>
-      <section className="result-review" aria-labelledby="missed-title">
-        <h2 id="missed-title">Ошибки и пропуски</h2>
-        {missed.length ? entries(missed) : <p className="panel content-card">Все задания решены верно.</p>}
-      </section>
-      {correct.length > 0 && <section className="result-review" aria-labelledby="correct-title">
-        <h2 id="correct-title">Верные ответы</h2>{entries(correct)}
-      </section>}
-    </> : entries(result.entries)}
+    <section className="result-review" aria-labelledby="missed-title">
+      <h2 id="missed-title">Ошибки и пропуски</h2>
+      {missed.length ? entries(missed) : <p className="panel content-card">Все задания решены верно.</p>}
+    </section>
+    {correct.length > 0 && <section className="result-review" aria-labelledby="correct-title">
+      <h2 id="correct-title">Верные ответы</h2>{entries(correct)}
+    </section>}
   </>
 }
 
-export function Exam({ state, commit, focusMode, review, openResult }: {
-  state: ProgressState; commit: Commit; focusMode: boolean; review: boolean; openResult: boolean
-}) {
+export function Exam({ state, commit, openResult }: { state: ProgressState; commit: Commit; openResult: boolean }) {
   const [visibleResult, setVisibleResult] = useState<string>()
   const [dismissedResult, setDismissedResult] = useState<string>()
   const builder = useRef<HTMLDivElement>(null)
@@ -180,7 +176,7 @@ export function Exam({ state, commit, focusMode, review, openResult }: {
       builder.current?.querySelector('h1')?.focus()
     }
   }, [examId, showResult])
-  if (state.exam) return <Active exam={state.exam} commit={commit} focusMode={focusMode} />
+  if (state.exam) return <Active exam={state.exam} commit={commit} />
   if (state.result && showResult) {
     const resultId = state.result.id
     return <>
@@ -190,7 +186,7 @@ export function Exam({ state, commit, focusMode, review, openResult }: {
         setDismissedResult(resultId)
         if (openResult) window.location.hash = '#exam'
       }}>Собрать новый вариант <ArrowRight size={17} aria-hidden="true" /></button>
-      <Results result={state.result} review={review} />
+      <Results result={state.result} />
     </>
   }
   return <div ref={builder}><ExamBuilder previous={state.result ? () => setVisibleResult(state.result?.id) : undefined}

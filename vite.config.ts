@@ -1,9 +1,9 @@
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [VitePWA({
+  plugins: mode === 'android' ? [] : [VitePWA({
     registerType: 'autoUpdate',
     manifest: {
       id: './',
@@ -25,4 +25,4 @@ export default defineConfig({
       navigateFallback: 'index.html',
     },
   })],
-})
+}))

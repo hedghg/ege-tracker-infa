@@ -1,5 +1,6 @@
 import { Narrator } from './Narrator.tsx'
 import { Download } from 'lucide-react'
+import { androidBridge } from '../domain/android.ts'
 import { difficulties } from '../data/config.ts'
 import type { Difficulty, Task } from '../domain/types.ts'
 
@@ -22,7 +23,10 @@ export function TaskText({ task }: { task: Task }) {
     <Narrator key={task.id} text={`Задание ${task.number}. ${task.title}. ${task.prompt}`} />
     {Boolean(task.attachments?.length) && <ul className="attachments">
       {task.attachments?.map(({ label, path }) => <li key={path}>
-        <a href={import.meta.env.BASE_URL + path} download><Download size={16} aria-hidden="true" />{label}</a>
+        <a href={import.meta.env.BASE_URL + path} download onClick={androidBridge && ((event) => {
+          event.preventDefault()
+          androidBridge?.saveAttachment(path)
+        })}><Download size={16} aria-hidden="true" />{label}</a>
       </li>)}
     </ul>}
     {task.source && <p className="task-source">Источник <a href={task.source.url} target="_blank" rel="noreferrer">{task.source.label}</a></p>}
