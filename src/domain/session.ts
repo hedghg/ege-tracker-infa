@@ -70,8 +70,9 @@ export function submitPractice(state: ProgressState, task: Task, answer: string[
   return rewardDaily({ ...state, attempts: [...state.attempts, attemptFor(task, answer, at, 'practice')] })
 }
 
-export function startExam(state: ProgressState, bank: Task[], at: number, id: string) {
-  const tasks = examPlan(bank)
+export function startExam(state: ProgressState, bank: Task[], at: number, id: string, selectedIds?: string[]) {
+  const ids = selectedIds && new Set(selectedIds)
+  const tasks = ids ? bank.filter((task) => ids.has(task.id)) : examPlan(bank)
   if (state.exam || !tasks.length) return state
   return {
     ...state,

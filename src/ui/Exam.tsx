@@ -53,7 +53,7 @@ function Active({ exam, commit }: { exam: ActiveExam; commit: Commit }) {
         const status = filled ? 'Готово' : 'Открыть'
         return <button className="number-tile" type="button" key={entry.id} aria-current={index === exam.position ? 'step' : undefined}
           onClick={() => void move(index)}>
-          <strong>{number}</strong>{' '}<span>{status}</span><span className="sr-only"> · номер {entry.number}: {filled ? 'ответ заполнен' : 'нужен ответ'}</span>
+          <strong>{number}</strong>{' '}<span>{status}</span><span className="sr-only"> · номер {entry.number} · {entry.title}: {filled ? 'ответ заполнен' : 'нужен ответ'}</span>
         </button>
       })}
     </nav>
@@ -121,6 +121,9 @@ function Results({ result }: { result: ExamResult }) {
 export function Exam({ state, commit }: { state: ProgressState; commit: Commit }) {
   const plan = examPlan(tasks)
   const [starting, setStarting] = useState(false)
+  const [custom, setCustom] = useState(false)
+  const [selected, setSelected] = useState(() => new Set(plan.map((task) => task.id)))
+  const chosen = custom ? tasks.filter((task) => selected.has(task.id)) : plan
   const examId = state.exam?.id
   useEffect(() => {
     if (examId) document.querySelector<HTMLElement>('.exam-intro h1')?.focus()
@@ -134,13 +137,27 @@ export function Exam({ state, commit }: { state: ProgressState; commit: Commit }
       </div>}
     <section className="panel content-card exam-plan" aria-labelledby="plan-title">
       <div className="section-head"><h2 id="plan-title">{state.result ? 'Новая попытка' : 'Состав варианта'}</h2></div>
-      {plan.length ? <>
-        <div className="plan-details"><span><ListChecks size={19} aria-hidden="true" /> {plan.length} заданий</span>
+      {tasks.length ? <>
+        <label className="checkbox-label"><input type="checkbox" checked={custom} onChange={(event) => setCustom(event.target.checked)} /> Выбрать задания самостоятельно</label>
+        {custom && <fieldset className="plan-picker">
+          <legend>Задания для мини-пробника</legend>
+          {tasks.map((task) => <label key={task.id} className="checkbox-label"><input type="checkbox"
+            checked={selected.has(task.id)} onChange={(event) => {
+              const checked = event.target.checked
+              setSelected((previous) => {
+                const next = new Set(previous)
+                if (checked) next.add(task.id)
+                else next.delete(task.id)
+                return next
+              })
+            }} /> № {task.number} · {task.title}</label>)}
+        </fieldset>}
+        <div className="plan-details"><span><ListChecks size={19} aria-hidden="true" /> Заданий: {chosen.length}</span>
           <span><Clock3 size={19} aria-hidden="true" /> {examConfig.minutes} минут</span></div>
-        <ol className="plan-list">{plan.map((task) => <li key={task.id}><span>№ {task.number} · {task.title}</span><DifficultyTag difficulty={task.difficulty} /></li>)}</ol>
-        <button className="button primary" type="button" disabled={starting} onClick={async () => {
+        <ol className="plan-list">{chosen.map((task) => <li key={task.id}><span>№ {task.number} · {task.title}</span><DifficultyTag difficulty={task.difficulty} /></li>)}</ol>
+        <button className="button primary" type="button" disabled={starting || !chosen.length} onClick={async () => {
           setStarting(true)
-          await commit((current, now) => startExam(current, tasks, now, crypto.randomUUID?.() ?? String(now)))
+          await commit((current, now) => startExam(current, tasks, now, crypto.randomUUID?.() ?? String(now), custom ? [...selected] : undefined))
           setStarting(false)
         }}>Начать мини-пробник <ArrowRight size={18} aria-hidden="true" /></button>
       </> : <p>Для пробника пока нет заданий.</p>}

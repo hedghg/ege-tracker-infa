@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Check, CircleCheck, Flame, Layers3, Medal, Target, Timer, Trophy, Zap } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Check, Medal, Target, Timer, Trophy } from 'lucide-react'
 import { tasks } from '../data/bank.ts'
 import { difficulties, topics } from '../data/config.ts'
 import { achievements, firstSolves, goalCount, leagueStats, localDay, sectionProgress, summary } from '../domain/progress.ts'
@@ -6,44 +6,26 @@ import type { ProgressState } from '../domain/types.ts'
 import { difficultyOrder, Meter } from './shared.tsx'
 
 export function Dashboard({ state }: { state: ProgressState }) {
-  const now = Date.now()
-  const day = localDay(now)
   const solved = firstSolves(state.attempts)
-  const stats = summary(solved, now)
-  const personalLeague = leagueStats(state, day)
-  const badges = achievements(solved)
+  const stats = summary(solved, Date.now())
+  const result = state.result
+  const correct = result?.entries.filter((entry) => entry.status === 'correct').length ?? 0
+  const estimate = result?.entries.length ? Math.round(correct * 100 / result.entries.length) : null
   const sections = topics.map((name, index) => ({ name, number: index + 1, progress: sectionProgress(tasks, solved, index + 1) }))
     .filter(({ progress }) => progress.pool)
-  const metrics = [
-    { label: 'Решено задач', value: solved.size, unit: `/ ${tasks.length} в банке`, icon: CircleCheck, tone: 'violet' },
-    { label: 'Номера в работе', value: stats.numbers, unit: `/ ${sections.length} доступны`, icon: Layers3, tone: 'rose' },
-    { label: 'Опыт', value: stats.xp, unit: 'XP', icon: Zap, tone: 'orange' },
-    { label: 'Серия практики', value: stats.streak, unit: 'дн. подряд', icon: Flame, tone: 'peach' },
-  ]
-
   return <>
-    <section className="hero">
+    <section className="hero score-hero" aria-labelledby="score-title">
       <div className="hero-content">
-        <div className="hero-label"><span /> ЕГЭ ПО ИНФОРМАТИКЕ</div>
-        <h1 tabIndex={-1}>Твой трек<br />по <em>информатике</em></h1>
-        <p>Решай задачи по номерам, проходи пробники и следи за своим прогрессом.</p>
+        <h1 id="score-title" tabIndex={-1}>Твой результат на ЕГЭ</h1>
+        <p className="score-value">{estimate === null ? 'Пока без оценки' : `~${estimate} баллов`}</p>
+        {estimate === null ? <div className="meter" aria-hidden="true" /> : <Meter value={estimate} max={100} label="Ориентир по мини-пробнику" />}
+        <p>{result ? `Верно ${correct} из ${result.entries.length} в последнем пробнике. Шкала 0–100 показывает долю верных ответов. Официальные баллы ЕГЭ рассчитываются отдельно.` : 'Пройди мини-пробник, чтобы получить первый ориентир по шкале 0–100.'}</p>
         <div className="actions">
-          <a className="button hero-primary" href="#catalog"><BookOpen size={18} aria-hidden="true" /> К заданиям <ArrowRight size={17} aria-hidden="true" /></a>
-          <a className="button hero-secondary" href="#exam"><Timer size={18} aria-hidden="true" />{state.exam ? 'Продолжить пробник' : 'Мини-пробник'}</a>
+          <a className="button hero-primary" href="#exam"><Timer size={18} aria-hidden="true" />{state.exam ? 'Продолжить пробник' : 'Мини-пробник'}</a>
+          <a className="button hero-secondary" href="#catalog"><BookOpen size={18} aria-hidden="true" /> К заданиям</a>
         </div>
       </div>
     </section>
-
-    <section className="metrics" aria-label="Общая статистика">
-      {metrics.map(({ label, value, unit, icon: Icon, tone }) => <article className="metric panel" key={label}>
-        <span className={`icon-box ${tone}`}><Icon size={20} aria-hidden="true" /></span>
-        <div>
-          <div className="metric-title">{label}</div>
-          <div className="metric-value"><strong>{value}</strong> <span>{unit}</span></div>
-        </div>
-      </article>)}
-    </section>
-    <div className="dashboard-grid">
       <section className="panel content-card progress-card" aria-labelledby="progress-title">
         <div className="section-head">
           <div><h2 id="progress-title">Прогресс по номерам</h2><p>Шкалы учитывают сложность задач</p></div>
@@ -68,7 +50,22 @@ export function Dashboard({ state }: { state: ProgressState }) {
             </li>)}
         </ul> : <p className="empty">В банке пока нет задач.</p>}
       </section>
-      <aside className="dashboard-side" aria-label="Ранг, цели и награды">
+  </>
+}
+
+export function Rewards({ state }: { state: ProgressState }) {
+  const now = Date.now()
+  const day = localDay(now)
+  const solved = firstSolves(state.attempts)
+  const stats = summary(solved, now)
+  const personalLeague = leagueStats(state, day)
+  const badges = achievements(solved)
+  return <>
+    <div className="page-intro">
+      <h1 tabIndex={-1}>Достижения и лига</h1>
+      <p>Опыт {stats.xp} XP · Серия {stats.streak} дн. · Задач решено {solved.size}</p>
+    </div>
+    <div className="rewards-grid">
         <section className="panel rank-card content-card">
           <div className="rank-title">
             <span className="icon-box violet"><Trophy size={23} aria-hidden="true" /></span>
@@ -111,7 +108,6 @@ export function Dashboard({ state }: { state: ProgressState }) {
             <span className="muted">{badge.description}</span>
           </li>)}</ul>
         </section>
-      </aside>
     </div>
   </>
 }

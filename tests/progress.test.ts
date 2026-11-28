@@ -116,3 +116,12 @@ test('истечение за полночь закрывает пробник �
   assert.equal(leagueStats(state, localDay(beforeMidnight)).points, 15)
   assert.equal(leagueStats(state, localDay(nextDay)).points, 0)
 })
+
+test('свой вариант сохраняет выбранные задачи, в том числе задачи одного номера', () => {
+  const ids = ['demo-01-b', 'demo-01-a', 'demo-01-b', 'unknown']
+  const state = reconcile(emptyState(), bank, at)
+  assert.equal(startExam(state, bank, at, 'empty', []).exam, null)
+  const exam = startExam(state, bank, at, 'custom', ids)
+  const restored = reconcile(decodeState(JSON.stringify(exam)), [], at + 1000)
+  assert.deepEqual(restored.exam?.tasks.map((task) => task.id), ['demo-01-a', 'demo-01-b'])
+})

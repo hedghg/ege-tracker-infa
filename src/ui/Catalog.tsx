@@ -1,3 +1,4 @@
+import { Compiler } from './Compiler.tsx'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, BookOpen, Check, ListFilter, Search, X } from 'lucide-react'
@@ -68,6 +69,7 @@ function PracticeCard({ task, done, last, commit }: { task: Task; done: boolean;
 }
 
 export function Catalog({ number, attempts, commit }: { number?: number; attempts: Attempt[]; commit: Commit }) {
+  const [showCompiler, setShowCompiler] = useState(false)
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all')
   const [status, setStatus] = useState<'all' | 'solved' | 'unsolved'>('all')
   const solved = firstSolves(attempts)
@@ -84,6 +86,10 @@ export function Catalog({ number, attempts, commit }: { number?: number; attempt
       <h1 tabIndex={-1}>Тренировка по номерам</h1>
       <p>Выбери номер ЕГЭ и проверь решение. Авторские задачи помечены как демозадания.</p>
     </div>
+    <details className="inline-compiler" onToggle={(event) => { if (event.currentTarget.open) setShowCompiler(true) }}>
+      <summary>Открыть песочницу Python</summary>
+      {showCompiler && <Compiler embedded />}
+    </details>
     <section className="panel content-card catalog-panel" aria-label="Номера ЕГЭ">
       <div className="section-head"><h2>Номера ЕГЭ</h2><span className="muted">Решено / в банке</span></div>
       <div className="number-grid">

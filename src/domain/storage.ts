@@ -12,10 +12,10 @@ export function decodeState(raw: string | null): ProgressState {
   return value
 }
 
-export function readState(storage: Storage) {
-  return decodeState(storage.getItem(storageKey))
+export function readState(storage: Storage, key = storageKey) {
+  return decodeState(storage.getItem(key))
 }
 
-export function writeState(storage: Storage, state: ProgressState) {
-  storage.setItem(storageKey, JSON.stringify(state))
+export function writeState(storage: Storage, state: ProgressState, key = storageKey) {
+  storage.setItem(key, JSON.stringify(state))
 }

@@ -1,3 +1,4 @@
+import { Narrator } from './Narrator.tsx'
 import { Download } from 'lucide-react'
 import { difficulties } from '../data/config.ts'
 import type { Difficulty, Task } from '../domain/types.ts'
@@ -18,6 +19,7 @@ export function DifficultyTag({ difficulty }: { difficulty: Difficulty }) {
 export function TaskText({ task }: { task: Task }) {
   return <>
     <p className="task-prompt">{task.prompt}</p>
+    <Narrator key={task.id} text={`Задание ${task.number}. ${task.title}. ${task.prompt}`} />
     {Boolean(task.attachments?.length) && <ul className="attachments">
       {task.attachments?.map(({ label, path }) => <li key={path}>
         <a href={import.meta.env.BASE_URL + path} download><Download size={16} aria-hidden="true" />{label}</a>
