@@ -3,14 +3,20 @@ import { tasks } from '../data/bank.ts'
 import { difficulties, topics } from '../data/config.ts'
 import { firstSolves, sectionProgress } from '../domain/progress.ts'
 import type { ProgressState } from '../domain/types.ts'
+import { firstTaskLink } from './Experiments.tsx'
 import { DailyGoals } from './Rewards.tsx'
 import { difficultyOrder, Meter } from './shared.tsx'
 
-export function Dashboard({ state }: { state: ProgressState }) {
+export function Dashboard({ state, guided }: { state: ProgressState; guided: boolean }) {
   const solved = firstSolves(state.attempts)
   const result = state.result
   const correct = result?.entries.filter((entry) => entry.status === 'correct').length ?? 0
   const estimate = result?.entries.length ? Math.round(correct * 100 / result.entries.length) : null
+  const nextStep = state.exam ? { href: '#exam', label: 'Продолжить пробник' }
+    : result?.entries.some((entry) => entry.status !== 'correct') ? { href: '#exam/result', label: 'Посмотреть ошибки' }
+    : !state.attempts.length ? { href: firstTaskLink, label: 'Решить первое задание' }
+    : result ? { href: '#exam', label: 'Новый пробник' }
+    : { href: '#catalog', label: 'Продолжить тренировку' }
   const sections = topics.map((name, index) => ({ name, number: index + 1, progress: sectionProgress(tasks, solved, index + 1) }))
     .filter(({ progress }) => progress.pool)
   return <>
@@ -20,10 +26,17 @@ export function Dashboard({ state }: { state: ProgressState }) {
         <p className="score-value">{estimate === null ? 'Пока без оценки' : `~${estimate} баллов`}</p>
         {estimate === null ? <div className="meter" aria-hidden="true" /> : <Meter value={estimate} max={100} label="Ориентир по мини-пробнику" />}
         <p>{result ? `Верно ${correct} из ${result.entries.length} в последнем пробнике. Шкала 0–100 показывает долю верных ответов. Официальные баллы ЕГЭ рассчитываются отдельно.` : 'Пройди мини-пробник, чтобы получить первый ориентир по шкале 0–100.'}</p>
-        <div className="actions">
+        {guided ? <>
+          <div className="actions">
+            <a className="button hero-primary" href={nextStep.href}>{nextStep.label}<ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="button hero-secondary" href="#guide">Как начать</a>
+            {!state.exam && nextStep.href !== '#exam' && <a className="button hero-secondary" href="#exam">Мини-пробник</a>}
+          </div>
+          {!state.attempts.length && !state.exam && <p className="start-steps">Открой задание → введи ответ → посмотри проверку.</p>}
+        </> : <div className="actions">
           <a className="button hero-primary" href="#exam"><Timer size={18} aria-hidden="true" />{state.exam ? 'Продолжить пробник' : 'Мини-пробник'}</a>
           <a className="button hero-secondary" href="#catalog"><BookOpen size={18} aria-hidden="true" /> К заданиям</a>
-        </div>
+        </div>}
       </div>
     </section>
     <section className="panel content-card home-goals" aria-labelledby="home-goals-title">

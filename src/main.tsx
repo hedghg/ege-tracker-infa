@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, BookOpen, ChartNoAxesColumnIncreasing, CodeXml, Download, Menu, SlidersHorizontal, Timer, Trophy, UserRound, X } from 'lucide-react'
+import { Activity, BookOpen, ChartNoAxesColumnIncreasing, CodeXml, Download, FlaskConical, Menu, SlidersHorizontal, Timer, Trophy, UserRound, X } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import { AccessibilityDock, SettingsControls, type Settings } from './ui/Accessibility.tsx'
 import { Catalog } from './ui/Catalog.tsx'
@@ -11,6 +11,7 @@ import { browserSettingsKey, readBrowserSettings, type BrowserSettings } from '.
 import { readProfiles, writeProfiles, type Profiles } from './domain/profiles.ts'
 import { Dashboard } from './ui/Dashboard.tsx'
 import { Rewards } from './ui/Rewards.tsx'
+import { Experiments, StartGuide, experimentKey, readExperiments, type Experiment, type ExperimentFlags } from './ui/Experiments.tsx'
 import { Exam } from './ui/Exam.tsx'
 import { useProgress } from './ui/useProgress.ts'
 import './styles.css'
@@ -22,12 +23,16 @@ const navigation = [
   { route: 'rewards', title: 'Достижения и лига', icon: Trophy },
   { route: 'python', title: 'Песочница Python', icon: CodeXml },
   { route: 'profile', title: 'Профили', icon: UserRound },
+  { route: 'experiments', title: 'Тестовые функции', icon: FlaskConical },
+  { route: 'guide', title: 'Как начать', icon: BookOpen },
   { route: 'install', title: 'Установить приложение', icon: Download },
 ] as const
 
-function App({ profiles, change, browserSettings, updateBrowser }: {
+function App({ profiles, change, browserSettings, updateBrowser, flags, toggle }: {
   profiles: Profiles
   change: (next: Profiles) => boolean
+  flags: ExperimentFlags
+  toggle: (name: Experiment) => void
   browserSettings: BrowserSettings
   updateBrowser: (patch: Partial<BrowserSettings>) => void
 }) {
@@ -38,7 +43,7 @@ function App({ profiles, change, browserSettings, updateBrowser }: {
   const settings = useRef<HTMLDialogElement>(null)
   const [pendingSettings, setPendingSettings] = useState<Partial<Settings>>({})
   const shownSettings = { ...state.settings, ...pendingSettings, ...browserSettings }
-  const [rawRoute, rawNumber] = hash.slice(1).split('/')
+  const [rawRoute, rawNumber, taskId] = hash.slice(1).split('/')
   const route = navigation.find((item) => item.route === rawRoute)?.route ?? 'progress'
   const number = /^(?:[1-9]|1\d|2[0-7])$/.test(rawNumber ?? '') ? Number(rawNumber) : undefined
 
@@ -105,7 +110,7 @@ function App({ profiles, change, browserSettings, updateBrowser }: {
       <div className="section-head"><h2 id="drawer-title">Меню</h2>
         <button className="close-button" type="button" aria-label="Закрыть меню" onClick={() => drawer.current?.close()}><X size={24} aria-hidden="true" /></button></div>
       <nav aria-label="Меню сайта">
-        {navigation.map(({ route: target, title, icon: Icon }) => <a href={`#${target}`} key={target}
+        {navigation.filter((item) => item.route !== 'guide' || flags.start).map(({ route: target, title, icon: Icon }) => <a href={`#${target}`} key={target}
           aria-current={route === target ? 'page' : undefined} onClick={() => drawer.current?.close()}>
           <Icon size={19} aria-hidden="true" />{title}
         </a>)}
@@ -118,13 +123,15 @@ function App({ profiles, change, browserSettings, updateBrowser }: {
     <AccessibilityDock settings={shownSettings} update={updateSettings} />
     <main className="wrap main" ref={main} id="main-content" tabIndex={-1}>
       {error && <p className="banner-error" role="alert">{error}</p>}
-      {route === 'catalog' ? <Catalog number={number} attempts={state.attempts} commit={commit} />
-        : route === 'exam' ? <Exam state={state} commit={commit} />
+      {route === 'catalog' ? <Catalog key={flags.start ? taskId ?? 'catalog' : 'catalog'} number={number} taskId={flags.start ? taskId : undefined} attempts={state.attempts} commit={commit} />
+        : route === 'exam' ? <Exam state={state} commit={commit} focusMode={flags.focus} review={flags.review} openResult={rawNumber === 'result'} />
         : route === 'rewards' ? <Rewards state={state} />
         : route === 'python' ? <Compiler />
         : route === 'profile' ? <ProfilePage profiles={profiles} change={change} />
         : route === 'install' ? <Install />
-        : <Dashboard state={state} />}
+        : route === 'experiments' ? <Experiments flags={flags} toggle={toggle} />
+        : route === 'guide' && flags.start ? <StartGuide />
+        : <Dashboard state={state} guided={flags.start} />}
     </main>
     <footer className="site-footer"><div className="wrap"><strong>Инфа.Трек</strong><span>Прогресс хранится в этом браузере</span></div></footer>
     <dialog className="panel dialog" ref={settings} aria-labelledby="settings-title">
@@ -137,6 +144,7 @@ function App({ profiles, change, browserSettings, updateBrowser }: {
 }
 
 function Root() {
+  const [flags, setFlags] = useState(readExperiments)
   const [profiles, setProfiles] = useState(() => readProfiles(localStorage))
   const [browserSettings, setBrowserSettings] = useState(() => readBrowserSettings(localStorage, profiles.active))
   const browserRef = useRef(browserSettings)
@@ -147,7 +155,12 @@ function Root() {
     setBrowserSettings(next)
   }
 
-  return <App key={profiles.active} profiles={profiles} browserSettings={browserSettings}
+  return <App key={profiles.active} profiles={profiles} browserSettings={browserSettings} flags={flags}
+    toggle={(name) => {
+      const next = { ...flags, [name]: !flags[name] }
+      try { localStorage.setItem(experimentKey, JSON.stringify(next)) } catch { /* Use the flag until this session ends. */ }
+      setFlags(next)
+    }}
     updateBrowser={({ theme, accessHidden }) => saveBrowserSettings({
       theme: theme ?? browserRef.current.theme,
       accessHidden: accessHidden ?? browserRef.current.accessHidden,

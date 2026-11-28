@@ -446,3 +446,58 @@ body:has(.access-launcher[aria-expanded="false"]) .main { padding-bottom: 5rem; 
 .compiler-output pre { min-height: 4rem; max-height: 16rem; overflow: auto; margin-block: .65rem .45rem; }
 .console-input { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; margin-top: .7rem; }
 .console-input label { flex: 1 1 12rem; }
+
+.experiment-list { max-width: 48rem; min-width: 0; }
+.experiment-row { display: flex; align-items: center; gap: .8rem; min-height: 3.4rem; padding-block: .65rem; cursor: pointer; }
+.experiment-row + .experiment-row { border-top: 1px solid var(--border); }
+.experiment-row input { width: 1.15rem; height: 1.15rem; accent-color: var(--violet); flex: none; }
+.experiment-row strong { font-size: .95rem; }
+.experiment-row small { display: block; color: var(--muted); font-size: .8rem; font-weight: 650; }
+.guide-steps { padding-inline-start: 1.35rem; margin-bottom: 1rem; }
+.guide-steps li + li { margin-top: .6rem; }
+.hero .start-steps { margin-top: .75rem; font-size: .82rem; }
+.review-link { margin-top: .7rem; }
+.result-review { max-width: 54rem; margin-block: 1.1rem; }
+.result-review > h2 { margin-bottom: .6rem; }
+.result-review .result-list h2 { font-size: 1.06rem; }
+
+.focus-exam { --exam-header-offset: 4.15rem; }
+.focus-exam .exam-intro {
+  position: sticky; z-index: 3; top: var(--exam-header-offset); max-width: none;
+  background: var(--page); border-bottom: 1px solid var(--border); padding: .65rem 0;
+  gap: .35rem; margin-bottom: .85rem;
+}
+.focus-exam .exam-intro h1 { font-size: clamp(1.2rem, 2.5vw, 1.75rem); margin-block: .18rem; }
+.focus-exam .exam-intro p { font-size: .78rem; }
+.focus-exam-layout { display: grid; grid-template-columns: minmax(10.5rem, 13rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.focus-exam-layout > .exam-nav {
+  position: sticky; top: calc(var(--exam-header-offset) + 6rem);
+  display: grid; grid-template-columns: 1fr; margin: 0; padding: .65rem;
+  max-height: calc(100dvh - var(--exam-header-offset) - 7rem); overflow: auto;
+}
+.focus-exam .exam-nav .number-tile { text-align: left; justify-content: flex-start; }
+.focus-exam .exam-task { max-width: none; min-height: 22rem; padding: clamp(.9rem, 3vw, 2rem); }
+.focus-exam .task-card h2 { font-size: clamp(1.36rem, 3vw, 2.15rem); margin-block: .8rem; scroll-margin-top: 5.5rem; }
+.focus-exam .task-prompt { font-size: clamp(1.06rem, 1.45vw, 1.23rem); max-width: 74ch; }
+.focus-exam .answer-fields { margin-block: 1.15rem; }
+.focus-exam .answer-fields label, .focus-exam .answer-fields input { font-size: 1rem; }
+.focus-exam .answer-fields input { min-height: 3rem; }
+.exam-mobile-picker { display: none; }
+.exam-picker-dialog .exam-nav { margin-top: .8rem; }
+.exam-missing { margin-bottom: 1rem; }
+.exam-missing ul { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin-top: .5rem; }
+
+@media (max-width: 48rem) {
+  .focus-exam { --exam-header-offset: 3.4rem; --exam-toolbar-offset: 12rem; }
+  body:has(.access-launcher[aria-expanded="false"]) .focus-exam { --exam-toolbar-offset: 3.8rem; }
+  .focus-exam .exam-intro .kicker { display: none; }
+  .focus-exam-layout { display: block; }
+  .focus-exam-layout > .exam-nav { display: none; }
+  .focus-exam .exam-task { min-height: 18rem; }
+  .focus-exam .exam-actions { position: sticky; bottom: var(--exam-toolbar-offset); z-index: 2;
+    background: var(--surface); padding-block: .55rem; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; }
+  .focus-exam .exam-actions .button { padding-inline: .4rem; font-size: .75rem; overflow-wrap: anywhere; }
+  .focus-exam .exam-actions .button svg { display: none; }
+  .exam-mobile-picker { display: inline-flex; }
+}

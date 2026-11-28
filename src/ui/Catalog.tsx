@@ -1,5 +1,5 @@
 import { Compiler } from './Compiler.tsx'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, BookOpen, Check, ListFilter, Search, X } from 'lucide-react'
 import { tasks } from '../data/bank.ts'
@@ -42,12 +42,12 @@ function PracticeCard({ task, done, last, commit }: { task: Task; done: boolean;
     setBusy(false)
   }
 
-  return <article className="panel content-card task-card" aria-labelledby={`${id}-title`}>
+  return <article id={`task-${task.id}`} className="panel content-card task-card" aria-labelledby={`${id}-title`}>
     <div className="chips"><span className="chip violet">№ {task.number}</span><DifficultyTag difficulty={task.difficulty} />
       {task.demo && <span className="chip">Демозадание</span>}
       {done && <span className="chip success"><Check size={14} aria-hidden="true" /> Решено</span>}
     </div>
-    <h3 id={`${id}-title`}>{task.title}</h3>
+    <h3 id={`${id}-title`} tabIndex={-1}>{task.title}</h3>
     <TaskText task={task} />
     <form onSubmit={submit} noValidate aria-label={`Ответ на задание «${task.title}»`}>
       <div className="answer-fields">
@@ -68,10 +68,17 @@ function PracticeCard({ task, done, last, commit }: { task: Task; done: boolean;
   </article>
 }
 
-export function Catalog({ number, attempts, commit }: { number?: number; attempts: Attempt[]; commit: Commit }) {
+export function Catalog({ number, taskId, attempts, commit }: { number?: number; taskId?: string; attempts: Attempt[]; commit: Commit }) {
   const [showCompiler, setShowCompiler] = useState(false)
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all')
   const [status, setStatus] = useState<'all' | 'solved' | 'unsolved'>('all')
+  useEffect(() => {
+    if (!taskId) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`task-${taskId}`)?.querySelector('h3')?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [taskId])
   const solved = firstSolves(attempts)
   const last = new Map(attempts.map((attempt) => [attempt.taskId, attempt]))
   const visible = tasks.filter((task) => (number === undefined || task.number === number)
