@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { readFileSync, statSync } from 'node:fs'
+import test from 'node:test'
+import { checkAnswer } from '../src/domain/answers.ts'
+import { parseBank } from '../src/domain/bank-format.ts'
+import { firstSolves, leagueStats, localDay, sectionProgress, summary } from '../src/domain/progress.ts'
+import { emptyState, finishExam, moveExam, reconcile, saveDraft, startExam, submitPractice } from '../src/domain/session.ts'
+import { decodeState } from '../src/domain/storage.ts'
+import type { Task } from '../src/domain/types.ts'
+
+const bank = parseBank(JSON.parse(readFileSync(new URL('../src/data/tasks.json', import.meta.url), 'utf8')))
+const at = new Date(2026, 10, 28, 11).getTime()
+const getTask = (id: string) => bank.find((task) => task.id === id)!
+const correct = (task: Task) => task.fields.map((field) => field.expected)
+
+test('проверка чисел, текста и нескольких полей', () => {
+  const task = getTask('demo-17-a')
+  assert.equal(checkAnswer(task, [' +005,00 ', '38']), true)
+  assert.equal(checkAnswer(task, ['5', '']), false)
+  assert.equal(checkAnswer(task, ['5']), false)
+  assert.equal(checkAnswer(task, ['0x5', '38']), false)
+  assert.equal(checkAnswer(getTask('demo-14-b'), [' a ']), true)
+  assert.equal(checkAnswer(getTask('demo-02-a'), ['0110']), false)
+  const long: Task = { ...task, fields: [{ label: 'Число', kind: 'number', expected: '9007199254740993' }] }
+  assert.equal(checkAnswer(long, ['9007199254740992']), false)
+  const tolerant: Task = { ...task, fields: [{ label: 'Число', kind: 'number', expected: '10.5', tolerance: 0.05 }] }
+  assert.equal(checkAnswer(tolerant, ['10,48']), true)
+  assert.equal(checkAnswer(tolerant, ['10,4']), false)
+})
+
+test('импорт отклоняет дубли ID и проверяет формат источника и вложения', () => {
+  for (const entry of bank) {
+    for (const attachment of entry.attachments ?? []) {
+      assert.equal(statSync(new URL(`../public/${attachment.path}`, import.meta.url)).isFile(), true)
+    }
+  }
+  const task = getTask('demo-01-a')
+  assert.throws(() => parseBank([task, task]), /id/)
+  assert.throws(() => parseBank([{ ...task, source: { label: 'Ссылка', url: 'javascript:bad' } }]), /источник/)
+  assert.throws(() => parseBank([{ ...task, attachments: [{ label: 'Файл', path: 'attachments/../secret.txt' }] }]), /вложения/)
+})
+
+test('ранг требует баллы и разные номера, повтор не даёт опыт', () => {
+  let state = reconcile(emptyState(), bank, at)
+  const submit = (id: string) => {
+    const task = getTask(id)
+    state = submitPractice(state, task, correct(task), at)
+  }
+  for (const id of ['demo-01-a', 'demo-01-b', 'demo-02-b', 'demo-01-b']) submit(id)
+  let solved = firstSolves(state.attempts)
+  assert.equal(summary(solved, at).rank.name, 'Новичок')
+  assert.equal(summary(solved, at).next?.remainingNumbers, 1)
+  assert.equal(summary(solved, at).next?.remainingWeight, 0)
+  assert.equal(sectionProgress(bank, solved, 1).count, 2)
+  assert.equal(sectionProgress(bank, solved, 1).weight, 3)
+  assert.equal(summary(solved, at).xp, 50)
+  submit('demo-05-a')
+  solved = firstSolves(state.attempts)
+  assert.equal(summary(solved, at).rank.name, 'Бронза')
+  assert.equal(summary(solved, at).streak, 1)
+})
+
+test('после перезагрузки пробник хранит вариант, позицию и срок, а на дедлайне засчитывается один раз', () => {
+  const task = getTask('demo-01-a')
+  let state = reconcile(emptyState(), bank, at)
+  state = submitPractice(state, task, correct(task), at)
+  state = startExam(state, bank, at, 'first')
+  const deadline = state.exam!.endsAt
+  state = saveDraft(state, 'first', task.id, 0, '9')
+  state = saveDraft(state, 'first', 'demo-02-a', 0, '110')
+  state = saveDraft(state, 'first', 'demo-05-a', 0, '999')
+  state = saveDraft(state, 'first', 'demo-17-a', 0, '5')
+  state = moveExam(state, 'first', 2)
+  state = reconcile(decodeState(JSON.stringify(state)), [], deadline - 1)
+  assert.equal(state.exam?.endsAt, deadline)
+  assert.equal(state.exam?.position, 2)
+  assert.deepEqual(state.exam?.drafts[task.id], ['9'])
+  assert.equal(state.result, null)
+  state = reconcile(state, bank, deadline + 5)
+  assert.equal(state.exam, null)
+  assert.equal(state.result?.expired, true)
+  assert.deepEqual(state.result?.entries.map((entry) => entry.status), [
+    'correct', 'correct', 'incorrect', 'skipped', 'skipped', 'incorrect',
+  ])
+  assert.equal(firstSolves(state.attempts).size, 2)
+  assert.equal(state.attempts.length, 5)
+  assert.equal(reconcile(state, bank, deadline + 6), state)
+  assert.equal(finishExam(state, bank, 'first', deadline + 6), state)
+})
+
+test('награды и серия используют локальные даты, а в понедельник лига сбрасывается', () => {
+  const sunday = new Date(2026, 10, 29, 22).getTime()
+  const monday = new Date(2026, 10, 30, 8).getTime()
+  let state = reconcile(emptyState(), bank, sunday)
+  for (const id of ['demo-01-a', 'demo-02-a', 'demo-01-a']) {
+    const task = getTask(id)
+    state = submitPractice(state, task, correct(task), sunday)
+  }
+  const reloaded = reconcile(decodeState(JSON.stringify(state)), bank, monday)
+  assert.equal(leagueStats(reloaded, localDay(sunday)).points, 25)
+  assert.equal(leagueStats(reloaded, localDay(monday)).points, 0)
+  assert.equal(summary(firstSolves(reloaded.attempts), monday).streak, 1)
+  const task = getTask('demo-05-a')
+  const solved = firstSolves(submitPractice(reloaded, task, correct(task), monday).attempts)
+  assert.equal(summary(solved, monday).streak, 2)
+})
+
+test('истечение за полночь закрывает пробник по сохранённому сроку', () => {
+  const beforeMidnight = new Date(2026, 10, 29, 23, 20).getTime()
+  const nextDay = new Date(2026, 10, 30, 8).getTime()
+  let state = reconcile(emptyState(), bank, beforeMidnight)
+  state = startExam(state, bank, beforeMidnight, 'late')
+  state = saveDraft(state, 'late', 'demo-01-a', 0, '9')
+  state = reconcile(state, bank, nextDay)
+  assert.equal(state.attempts[0].day, localDay(beforeMidnight))
+  assert.equal(leagueStats(state, localDay(beforeMidnight)).points, 15)
+  assert.equal(leagueStats(state, localDay(nextDay)).points, 0)
+})
