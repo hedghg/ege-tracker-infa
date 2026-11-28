@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
 import { checkAnswer } from '../src/domain/answers.ts'
 import { parseBank } from '../src/domain/bank-format.ts'
-import { firstSolves, leagueStats, localDay, sectionProgress, summary } from '../src/domain/progress.ts'
+import { achievements, firstSolves, leagueStats, localDay, sectionProgress, summary } from '../src/domain/progress.ts'
 import { emptyState, finishExam, moveExam, reconcile, saveDraft, startExam, submitPractice } from '../src/domain/session.ts'
 import { decodeState } from '../src/domain/storage.ts'
 import type { Task } from '../src/domain/types.ts'
@@ -124,4 +124,15 @@ test('свой вариант сохраняет выбранные задачи
   const exam = startExam(state, bank, at, 'custom', ids)
   const restored = reconcile(decodeState(JSON.stringify(exam)), [], at + 1000)
   assert.deepEqual(restored.exam?.tasks.map((task) => task.id), ['demo-01-a', 'demo-01-b'])
+})
+
+test('даты достижений соответствуют первой подходящей попытке', () => {
+  const tomorrow = new Date(2026, 10, 29, 11).getTime()
+  let state = reconcile(emptyState(), bank, at)
+  for (const [id, time] of [['demo-01-a', at], ['demo-02-a', at], ['demo-05-b', tomorrow]] as const) {
+    const task = getTask(id)
+    state = submitPractice(state, task, correct(task), time)
+  }
+  assert.deepEqual(achievements(firstSolves(state.attempts)).map(({ day }) => day),
+    [localDay(at), localDay(tomorrow), localDay(tomorrow), localDay(at)])
 })

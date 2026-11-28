@@ -107,18 +107,25 @@ export function leagueStats(state: ProgressState, day: string) {
 }
 
 export function achievements(solved: Map<string, Attempt>) {
-  const entries = [...solved.values()]
+  const entries = [...solved.values()].sort((left, right) => left.at - right.at)
+  const numbers = new Set<number>()
   const daily = new Map<string, Set<number>>()
-  for (const { day, number } of entries) {
-    if (!daily.has(day)) daily.set(day, new Set())
-    daily.get(day)?.add(number)
+  let thirdNumber: Attempt | undefined
+  let productiveDay: Attempt | undefined
+  for (const attempt of entries) {
+    numbers.add(attempt.number)
+    if (numbers.size === 3) thirdNumber ??= attempt
+    const today = daily.get(attempt.day) ?? new Set<number>()
+    today.add(attempt.number)
+    daily.set(attempt.day, today)
+    if (today.size === 2) productiveDay ??= attempt
   }
   return [
-    { title: 'Первый шаг', description: 'Первое верное решение', earned: entries.length > 0 },
-    { title: 'Три направления', description: 'Верные решения по трём номерам', earned: new Set(entries.map((a) => a.number)).size >= 3 },
-    { title: 'Выше сложность', description: 'Первое верное решение сложной задачи', earned: entries.some((a) => a.difficulty === 'hard') },
-    { title: 'Продуктивный день', description: 'Два разных номера за один день', earned: [...daily.values()].some((numbers) => numbers.size >= 2) },
-  ]
+    { id: 'first', title: 'Первый шаг', description: 'Первое верное решение', day: entries[0]?.day },
+    { id: 'variety', title: 'Три направления', description: 'Верные решения по трём номерам', day: thirdNumber?.day },
+    { id: 'hard', title: 'Выше сложность', description: 'Первое верное решение сложной задачи', day: entries.find((a) => a.difficulty === 'hard')?.day },
+    { id: 'daily', title: 'Продуктивный день', description: 'Два разных номера за один день', day: productiveDay?.day },
+  ] as const
 }
 
 export function topicName(number: number) {

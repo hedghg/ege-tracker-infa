@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, BookOpen, ChartNoAxesColumnIncreasing, CodeXml, Download, Menu, SlidersHorizontal, Timer, Trophy, UserRound, X } from 'lucide-react'
 import '@fontsource-variable/manrope'
+import { AccessibilityDock, SettingsControls, type Settings } from './ui/Accessibility.tsx'
 import { Catalog } from './ui/Catalog.tsx'
 import { Compiler } from './ui/Compiler.tsx'
 import { Install } from './ui/Install.tsx'
 import { ProfilePage } from './ui/Profiles.tsx'
 import { readProfiles, writeProfiles, type Profiles } from './domain/profiles.ts'
-import { Dashboard, Rewards } from './ui/Dashboard.tsx'
+import { Dashboard } from './ui/Dashboard.tsx'
+import { Rewards } from './ui/Rewards.tsx'
 import { Exam } from './ui/Exam.tsx'
 import { useProgress } from './ui/useProgress.ts'
 import './styles.css'
@@ -28,8 +30,8 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
   const main = useRef<HTMLElement>(null)
   const drawer = useRef<HTMLDialogElement>(null)
   const settings = useRef<HTMLDialogElement>(null)
-  const [settingsDraft, setSettingsDraft] = useState<typeof state.settings>()
-  const shownSettings = settingsDraft ?? state.settings
+  const [pendingSettings, setPendingSettings] = useState<Partial<Settings>>({})
+  const shownSettings = { ...state.settings, ...pendingSettings }
   const [rawRoute, rawNumber] = hash.slice(1).split('/')
   const route = navigation.find((item) => item.route === rawRoute)?.route ?? 'progress'
   const number = /^(?:[1-9]|1\d|2[0-7])$/.test(rawNumber ?? '') ? Number(rawNumber) : undefined
@@ -49,15 +51,25 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
     document.title = `${navigation.find((item) => item.route === route)?.title} · Инфа.Трек`
   }, [route])
 
+  const { text, contrast, colorSafe, theme } = shownSettings
   useEffect(() => {
-    document.documentElement.dataset.text = state.settings.text
-    document.documentElement.dataset.contrast = String(state.settings.contrast)
-    document.documentElement.dataset.colorSafe = String(Boolean(state.settings.colorSafe))
-  }, [state.settings])
+    const root = document.documentElement
+    root.dataset.text = text
+    root.dataset.contrast = String(contrast)
+    root.dataset.colorSafe = String(Boolean(colorSafe))
+    root.dataset.theme = theme ?? 'light'
+  }, [text, contrast, colorSafe, theme])
+
+  const settingRequest = useRef(0)
+  async function updateSettings(patch: Partial<Settings>) {
+    const request = ++settingRequest.current
+    setPendingSettings((previous) => ({ ...previous, ...patch }))
+    await commit((saved) => ({ ...saved, settings: { ...saved.settings, ...patch } }))
+    if (request === settingRequest.current) setPendingSettings({})
+  }
 
   function openSettings() {
     drawer.current?.close()
-    setSettingsDraft(state.settings)
     settings.current?.showModal()
   }
 
@@ -95,6 +107,7 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
     <div className="sr-only" role="status" aria-atomic="true">
       {state.result && !state.exam && (state.result.expired ? 'Время истекло. Пробник завершён, сохранённые ответы проверены.' : 'Пробник завершён. Результаты готовы.')}
     </div>
+    {route === 'progress' && <AccessibilityDock settings={shownSettings} update={updateSettings} />}
     <main className="wrap main" ref={main} id="main-content" tabIndex={-1}>
       {error && <p className="banner-error" role="alert">{error}</p>}
       {route === 'catalog' ? <Catalog number={number} attempts={state.attempts} commit={commit} />
@@ -106,29 +119,11 @@ function App({ profiles, change }: { profiles: Profiles; change: (next: Profiles
         : <Dashboard state={state} />}
     </main>
     <footer className="site-footer"><div className="wrap"><strong>Инфа.Трек</strong><span>Прогресс хранится в этом браузере</span></div></footer>
-    <dialog className="panel dialog" ref={settings} aria-labelledby="settings-title" onClose={() => setSettingsDraft(undefined)}>
+    <dialog className="panel dialog" ref={settings} aria-labelledby="settings-title">
       <div className="section-head"><h2 id="settings-title">Настройки доступности</h2>
         <button className="close-button" type="button" aria-label="Закрыть настройки" onClick={() => settings.current?.close()}><X size={22} aria-hidden="true" /></button></div>
       {error && <p className="banner-error" role="alert">{error}</p>}
-      <label className="settings-label">Размер текста
-        <select value={shownSettings.text} onChange={(event) => {
-          const text = event.target.value as typeof state.settings.text
-          setSettingsDraft((previous) => ({ ...(previous ?? state.settings), text }))
-          void commit((saved) => ({ ...saved, settings: { ...saved.settings, text } }))
-        }}>
-          <option value="normal">Обычный</option><option value="large">Крупный</option><option value="larger">Очень крупный</option>
-        </select>
-      </label>
-      <label className="checkbox-label"><input type="checkbox" checked={shownSettings.contrast} onChange={(event) => {
-        const contrast = event.target.checked
-        setSettingsDraft((previous) => ({ ...(previous ?? state.settings), contrast }))
-        void commit((saved) => ({ ...saved, settings: { ...saved.settings, contrast } }))
-      }} /> Повышенная контрастность</label>
-      <label className="checkbox-label"><input type="checkbox" checked={Boolean(shownSettings.colorSafe)} onChange={(event) => {
-        const colorSafe = event.target.checked
-        setSettingsDraft((previous) => ({ ...(previous ?? state.settings), colorSafe }))
-        void commit((saved) => ({ ...saved, settings: { ...saved.settings, colorSafe } }))
-      }} /> Палитра для дальтонизма</label>
+      <SettingsControls settings={shownSettings} update={updateSettings} />
     </dialog>
   </>
 }

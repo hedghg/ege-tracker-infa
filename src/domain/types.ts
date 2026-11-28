@@ -60,5 +60,5 @@ export interface ProgressState {
   result: ExamResult | null
   daily: { day: string; goals: Goal[] } | null
   rewards: Record<string, { week: string; points: number }>
-  settings: { text: 'normal' | 'large' | 'larger'; contrast: boolean; colorSafe?: boolean }
+  settings: { text: 'normal' | 'large' | 'larger'; contrast: boolean; colorSafe?: boolean; theme?: 'light' | 'dark'; accessHidden?: boolean }
 }

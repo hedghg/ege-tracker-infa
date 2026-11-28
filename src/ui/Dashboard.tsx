@@ -1,13 +1,13 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Check, Medal, Target, Timer, Trophy } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BookOpen, Target, Timer } from 'lucide-react'
 import { tasks } from '../data/bank.ts'
 import { difficulties, topics } from '../data/config.ts'
-import { achievements, firstSolves, goalCount, leagueStats, localDay, sectionProgress, summary } from '../domain/progress.ts'
+import { firstSolves, sectionProgress } from '../domain/progress.ts'
 import type { ProgressState } from '../domain/types.ts'
+import { DailyGoals } from './Rewards.tsx'
 import { difficultyOrder, Meter } from './shared.tsx'
 
 export function Dashboard({ state }: { state: ProgressState }) {
   const solved = firstSolves(state.attempts)
-  const stats = summary(solved, Date.now())
   const result = state.result
   const correct = result?.entries.filter((entry) => entry.status === 'correct').length ?? 0
   const estimate = result?.entries.length ? Math.round(correct * 100 / result.entries.length) : null
@@ -25,6 +25,12 @@ export function Dashboard({ state }: { state: ProgressState }) {
           <a className="button hero-secondary" href="#catalog"><BookOpen size={18} aria-hidden="true" /> К заданиям</a>
         </div>
       </div>
+    </section>
+    <section className="panel content-card home-goals" aria-labelledby="home-goals-title">
+      <div className="section-head"><h2 className="icon-title" id="home-goals-title"><Target size={21} aria-hidden="true" /> Цели на сегодня</h2>
+        <a className="text-link" href="#rewards">Награды <ArrowUpRight size={16} aria-hidden="true" /></a>
+      </div>
+      <DailyGoals state={state} />
     </section>
       <section className="panel content-card progress-card" aria-labelledby="progress-title">
         <div className="section-head">
@@ -50,64 +56,5 @@ export function Dashboard({ state }: { state: ProgressState }) {
             </li>)}
         </ul> : <p className="empty">В банке пока нет задач.</p>}
       </section>
-  </>
-}
-
-export function Rewards({ state }: { state: ProgressState }) {
-  const now = Date.now()
-  const day = localDay(now)
-  const solved = firstSolves(state.attempts)
-  const stats = summary(solved, now)
-  const personalLeague = leagueStats(state, day)
-  const badges = achievements(solved)
-  return <>
-    <div className="page-intro">
-      <h1 tabIndex={-1}>Достижения и лига</h1>
-      <p>Опыт {stats.xp} XP · Серия {stats.streak} дн. · Задач решено {solved.size}</p>
-    </div>
-    <div className="rewards-grid">
-        <section className="panel rank-card content-card">
-          <div className="rank-title">
-            <span className="icon-box violet"><Trophy size={23} aria-hidden="true" /></span>
-            <div><div className="kicker">РАНГ ПОДГОТОВКИ</div><h2>{stats.rank.name}</h2></div>
-          </div>
-          {stats.next ? <>
-            <div className="row-count"><span>До ранга «{stats.next.name}»</span><span>{Math.min(stats.weight, stats.next.weight)} / {stats.next.weight} балл.</span></div>
-            <Meter value={stats.weight} max={stats.next.weight} label="Баллы до следующего ранга" />
-            <ul className="rank-conditions">
-              <li><ArrowDownRight size={15} aria-hidden="true" />{stats.next.remainingWeight ? `Ещё баллов: ${stats.next.remainingWeight}` : 'Цель по баллам достигнута'}</li>
-              <li><ArrowDownRight size={15} aria-hidden="true" />{stats.next.remainingNumbers ? `Ещё номеров: ${stats.next.remainingNumbers} (по ${stats.next.perNumber} задач. в каждом)` : 'Цель по разным номерам достигнута'}</li>
-            </ul>
-          </> : <p>Достигнут высший ранг подготовки.</p>}
-        </section>
-        <section className="panel content-card">
-          <div className="section-head"><h2 className="icon-title"><Target size={22} aria-hidden="true" /> Цели на сегодня</h2></div>
-          {state.daily && (state.daily.goals.length ? <ul className="goal-list">
-            {state.daily.goals.map((goal) => {
-              const count = goalCount(goal, day, solved)
-              const earned = Boolean(state.rewards[`${day}/${goal.id}`])
-              return <li key={goal.id}>
-                <div className="goal-title"><span>{earned && <Check size={16} aria-hidden="true" />}{goal.title}</span><span className="chip reward">+{goal.points}</span></div>
-                <div className="row-count"><span>{earned ? 'Награда получена' : 'Очки лиги'}</span><span>{count}/{goal.target}</span></div>
-                <Meter value={count} max={goal.target} label={goal.title} />
-              </li>
-            })}
-          </ul> : null)}
-          {tasks.every((task) => solved.has(task.id)) && <p className="muted">Доступные задачи закончились. Новые цели появятся, когда банк пополнится.</p>}
-        </section>
-        <section className="panel content-card">
-          <div className="section-head"><h2 className="icon-title"><Medal size={22} aria-hidden="true" /> Недельная лига</h2></div>
-          <div className="row-count"><strong>{personalLeague.tier.name}</strong><span>{personalLeague.points} очк.</span></div>
-          {personalLeague.next && <p>До лиги «{personalLeague.next.name}» ещё {personalLeague.next.points - personalLeague.points} очк.</p>}
-          <p className="muted">Личный зачёт. Сброс очков {new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' }).format(new Date(`${personalLeague.resets}T12:00:00`))}.</p>
-        </section>
-        <section className="panel content-card">
-          <div className="section-head"><h2 className="icon-title"><Trophy size={22} aria-hidden="true" /> Достижения</h2></div>
-          <ul className="badges">{badges.map((badge) => <li key={badge.title}>
-            <span className="badge-name">{badge.title} <span className={`chip ${badge.earned ? 'success' : ''}`}>{badge.earned ? 'Получено' : 'Закрыто'}</span></span>
-            <span className="muted">{badge.description}</span>
-          </li>)}</ul>
-        </section>
-    </div>
   </>
 }

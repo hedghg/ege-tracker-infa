@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.8",
     "lucide-react": "^0.577.0",
+    "markdown-to-jsx": "^9.11.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "skulpt": "^1.2.0"

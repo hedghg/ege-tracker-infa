@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, CircleX, Clock3, Flag, ListChecks, Timer } from 'lucide-react'
-import { examConfig } from '../data/config.ts'
+import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, CircleX, Clock3, Flag, Timer } from 'lucide-react'
+import { ExamBuilder } from './ExamBuilder.tsx'
 import { tasks } from '../data/bank.ts'
 import { isComplete } from '../domain/answers.ts'
-import { examPlan, finishExam, moveExam, saveDraft, startExam } from '../domain/session.ts'
+import { finishExam, moveExam, saveDraft, startExam } from '../domain/session.ts'
 import type { Exam as ActiveExam, ExamResult, ProgressState } from '../domain/types.ts'
 import { DifficultyTag, TaskText } from './shared.tsx'
 import type { Commit } from './useProgress.ts'
@@ -119,48 +119,37 @@ function Results({ result }: { result: ExamResult }) {
 }
 
 export function Exam({ state, commit }: { state: ProgressState; commit: Commit }) {
-  const plan = examPlan(tasks)
-  const [starting, setStarting] = useState(false)
-  const [custom, setCustom] = useState(false)
-  const [selected, setSelected] = useState(() => new Set(plan.map((task) => task.id)))
-  const chosen = custom ? tasks.filter((task) => selected.has(task.id)) : plan
+  const [visibleResult, setVisibleResult] = useState<string>()
+  const [dismissedResult, setDismissedResult] = useState<string>()
+  const builder = useRef<HTMLDivElement>(null)
+  const focusBuilder = useRef(false)
   const examId = state.exam?.id
+  const showResult = Boolean(state.result && !state.exam && (visibleResult === state.result.id
+    || (state.result.expired && dismissedResult !== state.result.id)))
   useEffect(() => {
-    if (examId) document.querySelector<HTMLElement>('.exam-intro h1')?.focus()
-  }, [examId])
+    if (examId) {
+      setVisibleResult(examId)
+      document.querySelector<HTMLElement>('.exam-intro h1')?.focus()
+    }
+    if (!examId && !showResult && focusBuilder.current) {
+      focusBuilder.current = false
+      builder.current?.querySelector('h1')?.focus()
+    }
+  }, [examId, showResult])
   if (state.exam) return <Active exam={state.exam} commit={commit} />
-  return <>
-    {state.result ? <Results result={state.result} /> :
-      <div className="page-intro"><span className="kicker"><Timer size={18} aria-hidden="true" /> ПРОБНИК</span>
-        <h1 tabIndex={-1}>{examConfig.title}</h1>
-        <p>Короткая тренировка в формате экзамена с таймером и проверкой после завершения.</p>
-      </div>}
-    <section className="panel content-card exam-plan" aria-labelledby="plan-title">
-      <div className="section-head"><h2 id="plan-title">{state.result ? 'Новая попытка' : 'Состав варианта'}</h2></div>
-      {tasks.length ? <>
-        <label className="checkbox-label"><input type="checkbox" checked={custom} onChange={(event) => setCustom(event.target.checked)} /> Выбрать задания самостоятельно</label>
-        {custom && <fieldset className="plan-picker">
-          <legend>Задания для мини-пробника</legend>
-          {tasks.map((task) => <label key={task.id} className="checkbox-label"><input type="checkbox"
-            checked={selected.has(task.id)} onChange={(event) => {
-              const checked = event.target.checked
-              setSelected((previous) => {
-                const next = new Set(previous)
-                if (checked) next.add(task.id)
-                else next.delete(task.id)
-                return next
-              })
-            }} /> № {task.number} · {task.title}</label>)}
-        </fieldset>}
-        <div className="plan-details"><span><ListChecks size={19} aria-hidden="true" /> Заданий: {chosen.length}</span>
-          <span><Clock3 size={19} aria-hidden="true" /> {examConfig.minutes} минут</span></div>
-        <ol className="plan-list">{chosen.map((task) => <li key={task.id}><span>№ {task.number} · {task.title}</span><DifficultyTag difficulty={task.difficulty} /></li>)}</ol>
-        <button className="button primary" type="button" disabled={starting || !chosen.length} onClick={async () => {
-          setStarting(true)
-          await commit((current, now) => startExam(current, tasks, now, crypto.randomUUID?.() ?? String(now), custom ? [...selected] : undefined))
-          setStarting(false)
-        }}>Начать мини-пробник <ArrowRight size={18} aria-hidden="true" /></button>
-      </> : <p>Для пробника пока нет заданий.</p>}
-    </section>
-  </>
+  if (state.result && showResult) {
+    const resultId = state.result.id
+    return <>
+      <button type="button" className="button subtle result-return" onClick={() => {
+        focusBuilder.current = true
+        setVisibleResult(undefined)
+        setDismissedResult(resultId)
+      }}>Собрать новый вариант <ArrowRight size={17} aria-hidden="true" /></button>
+      <Results result={state.result} />
+    </>
+  }
+  return <div ref={builder}><ExamBuilder previous={state.result ? () => setVisibleResult(state.result?.id) : undefined}
+    start={async (ids) => {
+      await commit((current, now) => startExam(current, tasks, now, crypto.randomUUID?.() ?? String(now), ids))
+    }} /></div>
 }
