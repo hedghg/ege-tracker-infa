@@ -4,14 +4,18 @@ import type { ProgressState } from '../domain/types.ts'
 export type Settings = ProgressState['settings']
 
 export function SettingsControls({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => void }) {
-  const sizes = ['normal', 'large', 'larger'] as const
-  const labels = { normal: 'Обычный', large: 'Крупный', larger: 'Очень крупный' }
   const dark = settings.theme === 'dark'
   const ThemeIcon = dark ? Moon : Sun
   return <div className="access-controls">
-    <button type="button" className="access-control" onClick={() => update({ text: sizes[(sizes.indexOf(settings.text) + 1) % sizes.length] })}>
-      <Type size={20} aria-hidden="true" /><span>Размер текста<small>{labels[settings.text]}</small></span>
-    </button>
+    <label className="access-control text-size-control">
+      <Type size={20} aria-hidden="true" /> Размер текста
+      <select value={settings.text} onChange={(event) => update({ text: event.target.value as Settings['text'] })}>
+        <option value="small">Мелкий</option>
+        <option value="normal">Обычный</option>
+        <option value="large">Крупный</option>
+        <option value="larger">Очень крупный</option>
+      </select>
+    </label>
     <button type="button" className="access-control" aria-pressed={settings.contrast} onClick={() => update({ contrast: !settings.contrast })}>
       <Contrast size={20} aria-hidden="true" /><span>Контрастность<small>{settings.contrast ? 'Повышенная' : 'Обычная'}</small></span>
     </button>
@@ -24,8 +28,10 @@ export function SettingsControls({ settings, update }: { settings: Settings; upd
   </div>
 }
 
-export function AccessibilityDock({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => void }) {
-  return <aside className="access-dock" aria-label="Быстрые настройки доступности">
+export function AccessibilityDock({ settings, update, duringExam }: {
+  settings: Settings; update: (patch: Partial<Settings>) => void; duringExam: boolean
+}) {
+  return <aside className={duringExam ? 'access-dock exam-access-dock' : 'access-dock'} aria-label="Быстрые настройки доступности">
     <button type="button" className="access-launcher" aria-label={settings.accessHidden ? 'Показать панель доступности' : 'Свернуть панель доступности'}
       aria-expanded={!settings.accessHidden} aria-controls="access-panel" onClick={() => update({ accessHidden: !settings.accessHidden })}>
       {settings.accessHidden ? <Accessibility size={22} aria-hidden="true" /> : <X size={20} aria-hidden="true" />}

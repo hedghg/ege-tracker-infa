@@ -46,6 +46,7 @@ function App({ profiles, change, browserSettings, updateBrowser, flags, toggle }
   const [rawRoute, rawNumber, taskId] = hash.slice(1).split('/')
   const route = navigation.find((item) => item.route === rawRoute)?.route ?? 'progress'
   const number = /^(?:[1-9]|1\d|2[0-7])$/.test(rawNumber ?? '') ? Number(rawNumber) : undefined
+  const solvingExam = route === 'exam' && state.exam !== null
 
   useEffect(() => {
     const onHash = () => setHash(window.location.hash)
@@ -120,7 +121,7 @@ function App({ profiles, change, browserSettings, updateBrowser, flags, toggle }
     <div className="sr-only" role="status" aria-atomic="true">
       {state.result && !state.exam && (state.result.expired ? 'Время истекло. Пробник завершён, сохранённые ответы проверены.' : 'Пробник завершён. Результаты готовы.')}
     </div>
-    <AccessibilityDock settings={shownSettings} update={updateSettings} />
+    {!solvingExam && <AccessibilityDock settings={shownSettings} update={updateSettings} duringExam={false} />}
     <main className="wrap main" ref={main} id="main-content" tabIndex={-1}>
       {error && <p className="banner-error" role="alert">{error}</p>}
       {route === 'catalog' ? <Catalog key={flags.start ? taskId ?? 'catalog' : 'catalog'} number={number} taskId={flags.start ? taskId : undefined} attempts={state.attempts} commit={commit} />
@@ -133,6 +134,7 @@ function App({ profiles, change, browserSettings, updateBrowser, flags, toggle }
         : route === 'guide' && flags.start ? <StartGuide />
         : <Dashboard state={state} guided={flags.start} />}
     </main>
+    {solvingExam && <AccessibilityDock settings={shownSettings} update={updateSettings} duringExam />}
     <footer className="site-footer"><div className="wrap"><strong>Инфа.Трек</strong><span>Прогресс хранится в этом браузере</span></div></footer>
     <dialog className="panel dialog" ref={settings} aria-labelledby="settings-title">
       <div className="section-head"><h2 id="settings-title">Настройки доступности</h2>

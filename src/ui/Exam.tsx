@@ -57,10 +57,10 @@ function Active({ exam, commit, focusMode }: { exam: ActiveExam; commit: Commit;
     </nav>
   }
 
-  return <div className={focusMode ? 'focus-exam' : undefined}>
+  return <div className={focusMode ? 'active-exam focus-exam' : 'active-exam'}>
     <div className="page-intro exam-intro"><div><span className="kicker"><Timer size={18} aria-hidden="true" /> ПРОБНИК</span>
       <h1 tabIndex={-1}>{exam.title}</h1>
-      <p>Заполнено {answered} из {exam.tasks.length}. Ответы сохраняются автоматически.</p></div>
+      <p>Заполнено {answered} из {exam.tasks.length}. <span className="exam-save-note">Ответы сохраняются автоматически.</span></p></div>
       <Countdown endsAt={exam.endsAt} />
     </div>
     <div className={focusMode ? 'focus-exam-layout' : undefined}>
@@ -172,7 +172,8 @@ export function Exam({ state, commit, focusMode, review, openResult }: {
   useEffect(() => {
     if (examId) {
       setVisibleResult(examId)
-      document.querySelector<HTMLElement>('.exam-intro h1')?.focus()
+      window.scrollTo(0, 0)
+      document.querySelector<HTMLElement>('.exam-intro h1')?.focus({ preventScroll: true })
     }
     if (!examId && !showResult && focusBuilder.current) {
       focusBuilder.current = false
