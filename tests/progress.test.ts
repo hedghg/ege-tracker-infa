@@ -49,15 +49,23 @@ test('импорт отклоняет дубли ID и проверяет фор
   assert.throws(() => parseBank([{ ...task, prompt: '[картинка: https://example.org/remote.png]' }]), /рисунку/)
 })
 
-test('в банке только импортированные задания с актуальными номерами', () => {
-  assert.equal(bank.length, 368)
-  assert.ok(bank.every((task) => task.id.startsWith('kege-') && task.source))
-  assert.deepEqual([...new Set(bank.map((task) => task.number))].sort((a, b) => a - b), [1, 4, 5, 6, 7, 8, 11, 13, 14, 15, 16, 23])
+test('авторские задания дополняют импортированные до 15 на каждый номер', () => {
+  const imported = bank.filter((task) => task.id.startsWith('kege-'))
+  assert.equal(imported.length, 2220)
+  assert.ok(imported.every((task) => task.source))
+  for (let number = 1; number <= 27; number++) {
+    const importedCount = imported.filter((task) => task.number === number).length
+    assert.equal(bank.filter((task) => task.number === number).length, Math.max(15, importedCount), `№ ${number}`)
+  }
   assert.ok(bank.filter((task) => task.id.startsWith('kege-10-')).every((task) => task.number === 13))
   assert.ok(bank.filter((task) => task.id.startsWith('kege-13-')).every((task) => task.number === 23))
   const code = getTask('kege-04-10001')
   assert.equal(checkAnswer(code, ['100']), true)
   assert.equal(checkAnswer(code, ['0100']), false)
+  assert.match(getTask('kege-02-10002').prompt, /1 │ 0 │ 0 │ 1 │ 0/)
+  assert.equal(checkAnswer(getTask('kege-02-10002'), ['zywx']), true)
+  assert.match(getTask('kege-12-10004').prompt, /q2, 1 → 0, L, q3/)
+  assert.equal(checkAnswer(getTask('kege-12-10004'), ['3049']), true)
 })
 
 test('иллюстрированные задания № 1 сохраняют все рисунки и буквенные ответы', () => {
@@ -158,21 +166,16 @@ test('свой вариант сохраняет выбранные задачи
 })
 
 test('полный пробник подбирает один вариант каждого номера и сохраняет состав и срок', () => {
-  assert.deepEqual(fullExamPlan(bank), [])
-  const completeBank = Array.from({ length: 27 }, (_, index) => ({
-    ...getTask('kege-01-10001'), id: `fixture-${index + 1}`, number: index + 1,
-  }))
-  const alternate = { ...completeBank[1], id: 'fixture-alternate' }
-  completeBank.push(alternate)
-  const plan = fullExamPlan(completeBank, () => 0)
+  const plan = fullExamPlan(bank, () => 0)
+  const alternate = bank.find((task) => task.number === 2 && task.id !== plan[1].id)!
   assert.deepEqual(plan.map((task) => task.number), Array.from({ length: 27 }, (_, index) => index + 1))
-  assert.notDeepEqual(fullExamPlan(completeBank, () => 0.99).map((task) => task.id), plan.map((task) => task.id))
-  assert.deepEqual(fullExamPlan(completeBank.filter((task) => task.number !== 27)), [])
+  assert.notDeepEqual(fullExamPlan(bank, () => 0.99).map((task) => task.id), plan.map((task) => task.id))
+  assert.deepEqual(fullExamPlan(bank.filter((task) => task.number !== 27)), [])
   const ids = plan.map((task) => task.id)
   const state = emptyState()
-  assert.equal(startExam(state, completeBank, at, 'partial', ids.slice(1), 'full'), state)
-  assert.equal(startExam(state, completeBank, at, 'duplicate-number', [...ids.slice(1), alternate.id], 'full'), state)
-  const started = startExam(state, completeBank, at, 'full', ids, 'full')
+  assert.equal(startExam(state, bank, at, 'partial', ids.slice(1), 'full'), state)
+  assert.equal(startExam(state, bank, at, 'duplicate-number', [...ids.slice(1), alternate.id], 'full'), state)
+  const started = startExam(state, bank, at, 'full', ids, 'full')
   const restored = reconcile(decodeState(JSON.stringify(started)), [], at + 1000)
   assert.equal(restored.exam?.title, 'Полный пробник')
   assert.equal(restored.exam?.endsAt, at + 235 * 60_000)
@@ -192,10 +195,10 @@ test('даты достижений соответствуют первой по
 })
 
 test('подбор по счётчикам учитывает количество и не повторяет задания', () => {
-  const plan = customExamPlan(bank, { 1: 2, 2: 5, 4: 1 }, () => 0)
+  const plan = customExamPlan(bank, { 1: 2, 4: 1 }, () => 0)
   assert.deepEqual(plan.map((task) => task.number), [1, 1, 4])
   assert.equal(new Set(plan.map((task) => task.id)).size, plan.length)
-  assert.equal(customExamPlan(bank, { 4: 100 }, () => 0).length, 15)
+  assert.equal(customExamPlan(bank, { 4: 1000 }, () => 0).length, bank.filter((task) => task.number === 4).length)
 })
 
 test('масштаб текста учитывает прежние настройки и пределы нового регулятора', () => {
