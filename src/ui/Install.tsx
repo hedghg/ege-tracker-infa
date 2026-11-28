@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { androidApp } from '../domain/android.ts'
+import { singleHtml } from '../domain/assets.ts'
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> }
 let pending: InstallPrompt | null = null
@@ -30,6 +31,11 @@ export function Install() {
   if (androidApp) return <div className="page-intro">
     <h1 tabIndex={-1}>Инфа.Трек на Android</h1>
     <p>Задания, вложения и песочница Python уже внутри приложения. Прогресс сохраняется в этом приложении.</p>
+  </div>
+
+  if (singleHtml) return <div className="page-intro">
+    <h1 tabIndex={-1}>Автономный Инфа.Трек</h1>
+    <p>Открой этот HTML-файл в браузере. Задания, вложения и песочница Python доступны без интернета.</p>
   </div>
 
   return <>

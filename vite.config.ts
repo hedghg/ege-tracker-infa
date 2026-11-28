@@ -3,7 +3,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: mode === 'android' ? [] : [VitePWA({
+  plugins: mode === 'android' || mode === 'single-html' ? [] : [VitePWA({
     registerType: 'autoUpdate',
     manifest: {
       id: './',

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CornerDownLeft, Play, Square, Terminal } from 'lucide-react'
 import type { PythonCommand, PythonEvent } from './python.worker.ts'
+import PythonWorker from './python.worker.ts?worker'
 
 const example = 'print("Программа запущена")\nn = int(input("Введи число: "))\nprint("Квадрат:", n ** 2)'
 
@@ -57,7 +58,7 @@ export function Compiler({ embedded = false }: { embedded?: boolean }) {
     setStatus('Программа выполняется…')
     restoreFocus.current = true
     try {
-      const job = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' })
+      const job = new PythonWorker()
       worker.current = job
       job.onmessage = ({ data }: MessageEvent<PythonEvent>) => {
         if (data.type === 'output') setOutput((previous) => previous + data.text)

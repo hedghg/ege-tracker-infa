@@ -193,6 +193,7 @@ input[type="text"][aria-invalid="true"] { border-color: var(--red); }
 .answer-fields input { font-weight: 650; }
 .feedback { font-size: .87rem; font-weight: 850; }
 .feedback:not(:empty), .last-attempt { margin-top: .6rem; }
+.practice-answer { margin-top: .65rem; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--page); }
 .correct { color: var(--green); }
 .incorrect { color: var(--red); }
 .empty { display: grid; justify-items: center; text-align: center; gap: .65rem; padding: 2rem 1rem; }

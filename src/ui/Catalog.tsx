@@ -14,6 +14,7 @@ import type { Commit } from './useProgress.ts'
 function PracticeCard({ task, done, last, commit }: { task: Task; done: boolean; last?: Attempt; commit: Commit }) {
   const id = useId()
   const [answer, setAnswer] = useState<string[]>(() => task.fields.map(() => ''))
+  const [showAnswer, setShowAnswer] = useState(false)
   const [feedback, setFeedback] = useState<{ message: string; tone: string }>()
   const [invalid, setInvalid] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,7 +62,19 @@ function PracticeCard({ task, done, last, commit }: { task: Task; done: boolean;
             }} />
         </label>)}
       </div>
-      <div className="actions"><button type="submit" className="button primary" disabled={busy}>Проверить ответ <ArrowRight size={17} aria-hidden="true" /></button></div>
+      <div className="actions">
+        <button type="submit" className="button primary" disabled={busy}>Проверить ответ <ArrowRight size={17} aria-hidden="true" /></button>
+        <button type="button" className="button subtle" aria-expanded={showAnswer} aria-controls={`${id}-expected`}
+          onClick={() => setShowAnswer((visible) => !visible)}>{showAnswer ? 'Скрыть ответ' : 'Показать ответ'}</button>
+      </div>
+      <div className="practice-answer" id={`${id}-expected`} hidden={!showAnswer}>
+        {showAnswer && <dl className="result-answers">
+          {task.fields.map((field, index) => <div key={index}>
+            <dt>{task.fields.length === 1 ? 'Верный ответ' : field.label}</dt>
+            <dd><strong>{field.expected}</strong></dd>
+          </div>)}
+        </dl>}
+      </div>
       <p className={`feedback ${feedback?.tone ?? ''}`} role="status" id={`${id}-feedback`}>{feedback?.message}</p>
       {!feedback && last && <p className="muted last-attempt">Последняя попытка: {last.correct ? 'верно' : 'неверно'}</p>}
     </form>
